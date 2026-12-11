@@ -1,0 +1,123 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useToast } from "../Modal";
+import { MarkNum } from "./MarkNum";
+import { setMark, useMarks, type Mark } from "./marks";
+
+export { LABELS_BN, LABELS_EN, isBangla } from "./labels";
+
+export type BaseQuestion = {
+  id: string;
+  /** fixed number within this reading, so filters don't renumber */
+  n: number;
+  stem: string;
+  source: string | null;
+  hasFigure: boolean;
+  figureNote: string | null;
+  /** sub-topic heading to print above this question, when it starts a new part */
+  section: string | null;
+};
+
+export type ReadingInfo = {
+  title: string;
+  /** "Chemistry 1st Paper · HSC" */
+  subtitle: string;
+  /** the topic's own page in the library */
+  backHref: string;
+};
+
+type Show = "all" | "unread" | "read";
+
+/** Search, read/unread filter, read marks and the undo toast, shared by both readers. */
+export function useReading<Q extends BaseQuestion>(all: Q[], haystack: (q: Q) => string) {
+  const marks = useMarks();
+  const [search, setSearch] = useState("");
+  const [show, setShow] = useState<Show>("all");
+  const { toast, toastNode } = useToast();
+
+  const shown = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return all.filter(
+      (q) =>
+        (show === "all" || (show === "read") === !!marks[q.id]) &&
+        (!needle || haystack(q).toLowerCase().includes(needle)),
+    );
+  }, [all, marks, show, search, haystack]);
+
+  const read = all.filter((q) => marks[q.id]).length;
+
+  const onErase = useCallback(
+    (id: string, prev: Mark) => toast("Mark erased", { label: "Undo", run: () => setMark(id, prev) }),
+    [toast],
+  );
+
+  const num = (q: Q) => <MarkNum id={q.id} n={q.n} mark={marks[q.id]} onErase={(prev) => onErase(q.id, prev)} />;
+
+  const tools = (
+    <>
+      <input
+        className="tb-input"
+        type="search"
+        placeholder="Search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <select className="tb-select" value={show} onChange={(e) => setShow(e.target.value as Show)} title="Show">
+        <option value="all">All questions</option>
+        <option value="unread">Not marked</option>
+        <option value="read">Marked</option>
+      </select>
+    </>
+  );
+
+  const filtered = show !== "all" || search.trim() !== "";
+
+  return { shown, read, total: all.length, filtered, search, tools, num, overlays: toastNode };
+}
+
+/** Progress line shown under the paper heading. */
+export function Progress({ read, total }: { read: number; total: number }) {
+  const pct = total ? Math.round((read / total) * 100) : 0;
+  return (
+    <div className="progress" aria-label={`${read} of ${total} marked as read`}>
+      <span className="bar">
+        <span style={{ width: `${pct}%` }} />
+      </span>
+      <span>
+        Marked {read} / {total}
+      </span>
+    </div>
+  );
+}
+
+export function SourceLine({ q }: { q: BaseQuestion }) {
+  return q.source ? <div className="src">[{q.source}]</div> : null;
+}
+
+export function FigureNote({ q }: { q: BaseQuestion }) {
+  if (!q.hasFigure) return null;
+  return <div className="fignote">[Figure] {q.figureNote ?? "This question refers to a figure."}</div>;
+}
+
+export function EmptyState({ filtered, kind, backHref }: { filtered: boolean; kind: string; backHref: string }): ReactNode {
+  return (
+    <div className="empty">
+      {filtered ? (
+        <>
+          <b>No questions match.</b>
+          <p>Clear the search box or choose “All questions”.</p>
+        </>
+      ) : (
+        <>
+          <b>No {kind} questions in this topic yet.</b>
+          <p>New questions are added regularly. Check back soon.</p>
+          <Link className="pbtn solid" href={backHref}>
+            Back to topics
+          </Link>
+        </>
+      )}
+    </div>
+  );
+}

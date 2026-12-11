@@ -1,0 +1,141 @@
+import {
+  boolean,
+  customType,
+  type AnyPgColumn,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => "bytea",
+});
+
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+/* ------------------------------------------------------------------ */
+/* Catalogue: Level → Subject → Topic (tree)                           */
+/* ------------------------------------------------------------------ */
+
+/** A class, semester or exam track: "HSC", "SSC", "BCS Preliminary"… */
+export const levels = pgTable("levels", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  description: text("description"),
+  position: integer("position").notNull().default(0),
+  createdAt: createdAt(),
+});
+
+/** A course or paper inside a level: "Chemistry 1st Paper". */
+export const subjects = pgTable(
+  "subjects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    levelId: uuid("level_id")
+      .notNull()
+      .references(() => levels.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("subjects_level_idx").on(t.levelId)],
+);
+
+/**
+ * A chapter, part or sub-topic. Topics nest to any depth through parentId,
+ * e.g. "Chapter 2: Qualitative Chemistry" → "Part 1: Atomic Models".
+ */
+export const topics = pgTable(
+  "topics",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id").references((): AnyPgColumn => topics.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("topics_subject_idx").on(t.subjectId), index("topics_parent_idx").on(t.parentId)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Questions                                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Every question type lives in one table; the type-specific content sits in
+ * `body`. Adding a type (true/false, short answer…) means adding a body shape,
+ * a form and a reader, not a table.
+ */
+export const QUESTION_TYPES = ["mcq", "cq"] as const;
+export type QuestionType = (typeof QUESTION_TYPES)[number];
+
+export type CqPart = { label: string; text: string; marks: number | null };
+export type McqBody = { options: string[]; /** index into options, null if unknown */ answer: number | null };
+export type CqBody = { parts: CqPart[] };
+export type QuestionBody = McqBody | CqBody;
+
+export type UploadKind = "image" | "pdf" | "text";
+export type UploadStatus = "processing" | "done" | "failed";
+
+/** One uploaded file (or one block of pasted text) for bulk import. */
+export const uploads = pgTable("uploads", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  fileName: text("file_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  kind: text("kind").$type<UploadKind>().notNull(),
+  size: integer("size").notNull().default(0),
+  data: bytea("data"),
+  textContent: text("text_content"),
+  status: text("status").$type<UploadStatus>().notNull().default("processing"),
+  /** "ai" (Claude) or "rules" (built-in text parser) */
+  method: text("method"),
+  error: text("error"),
+  /** where imported questions go; null puts them in Unsorted */
+  topicId: uuid("topic_id").references(() => topics.id, { onDelete: "set null" }),
+  defaultSource: text("default_source"),
+  mcqAdded: integer("mcq_added").notNull().default(0),
+  cqAdded: integer("cq_added").notNull().default(0),
+  duplicates: integer("duplicates").notNull().default(0),
+  /** items that looked like questions but were incomplete */
+  skipped: integer("skipped").notNull().default(0),
+  createdAt: createdAt(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+});
+
+export const questions = pgTable(
+  "questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** null = Unsorted (imported but not yet filed, or its topic was deleted) */
+    topicId: uuid("topic_id").references(() => topics.id, { onDelete: "set null" }),
+    type: text("type").$type<QuestionType>().notNull(),
+    /** MCQ question line, or the CQ stimulus (উদ্দীপক) */
+    stem: text("stem").notNull(),
+    body: jsonb("body").$type<QuestionBody>().notNull(),
+    /** e.g. "Dhaka Board 2023" */
+    source: text("source"),
+    hasFigure: boolean("has_figure").notNull().default(false),
+    figureNote: text("figure_note"),
+    position: integer("position").notNull().default(0),
+    /** normalised text hash, so the same question isn't stored twice */
+    contentHash: text("content_hash").notNull().unique(),
+    uploadId: uuid("upload_id").references(() => uploads.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("questions_topic_type_idx").on(t.topicId, t.type)],
+);
+
+export type Level = typeof levels.$inferSelect;
+export type Subject = typeof subjects.$inferSelect;
+export type Topic = typeof topics.$inferSelect;
+export type Question = typeof questions.$inferSelect;
+export type Upload = typeof uploads.$inferSelect;

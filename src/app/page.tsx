@@ -1,69 +1,77 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from "next/link";
+import { Suspense } from "react";
+import { asc, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { PaperScreen } from "@/components/TopBar";
+
+const { levels, subjects } = schema;
+
+async function Library() {
+  const [lv, sb, counts] = await Promise.all([
+    db.select().from(levels).orderBy(asc(levels.position), asc(levels.createdAt)),
+    db.select().from(subjects).orderBy(asc(subjects.position), asc(subjects.createdAt)),
+    db.execute<{ subject_id: string; mcq: number; cq: number }>(sql`
+      select t.subject_id,
+        count(q.id) filter (where q.type = 'mcq')::int as mcq,
+        count(q.id) filter (where q.type = 'cq')::int as cq
+      from topics t join questions q on q.topic_id = t.id
+      group by t.subject_id`),
+  ]);
+  const n = new Map(counts.rows.map((r) => [r.subject_id, r]));
+
+  if (!lv.length) {
+    return (
+      <div className="empty" style={{ marginTop: 60 }}>
+        <b>The question bank is empty.</b>
+        <p>
+          An admin can start building it from the <Link href="/admin">admin panel</Link>.
+        </p>
+      </div>
+    );
+  }
+
+  return lv.map((l) => {
+    const subs = sb.filter((s) => s.levelId === l.id);
+    return (
+      <section key={l.id} className="shelf">
+        <h3>{l.name}</h3>
+        {l.description && <p className="src">{l.description}</p>}
+        {subs.length ? (
+          <div className="book-grid">
+            {subs.map((s) => {
+              const c = n.get(s.id);
+              return (
+                <Link key={s.id} href={`/subjects/${s.id}`} className="book">
+                  <b>{s.name}</b>
+                  <span>
+                    {c?.mcq ?? 0} MCQ · {c?.cq ?? 0} CQ
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="note">Subjects coming soon.</p>
+        )}
+      </section>
+    );
+  });
+}
 
 export default function Home() {
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <PaperScreen fileName="Question_Bank.pdf">
+      <div className="paper-head">
+        <h2>QUESTION BANK</h2>
+        <div className="sub">Choose a class, then a subject, then a topic to read</div>
+      </div>
+      <div className="meta">
+        <span>Library</span>
+        <span>MCQ · CQ</span>
+      </div>
+      <Suspense fallback={<p className="note">Loading…</p>}>
+        <Library />
+      </Suspense>
+    </PaperScreen>
   );
 }

@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: reader-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: reader
+      POSTGRES_PASSWORD: reader
+      POSTGRES_DB: reader
+    ports:
+      - "5433:5432"
+    volumes:
+      - reader-pgdata:/var/lib/postgresql/data
+volumes:
+  reader-pgdata:
