@@ -36,21 +36,32 @@ export type ReadingInfo = {
 
 type Show = "all" | "unread" | "read";
 
-/** Search, read/unread filter, read marks and the undo toast, shared by both readers. */
+/** Search, board/year and read/unread filters, read marks and the undo toast, shared by both readers. */
 export function useReading<Q extends BaseQuestion>(all: Q[], haystack: (q: Q) => string) {
   const marks = useMarks();
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<Show>("all");
+  const [board, setBoard] = useState("");
+  const [year, setYear] = useState("");
   const { toast, toastNode } = useToast();
+
+  // Only boards and years that actually occur here, so empty topics show no extra filters.
+  const boards = useMemo(() => [...new Set(all.map((q) => q.sourceBoard).filter((b): b is string => !!b))].sort(), [all]);
+  const years = useMemo(
+    () => [...new Set(all.map((q) => q.sourceYear).filter((y): y is number => !!y))].sort((a, b) => b - a),
+    [all],
+  );
 
   const shown = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return all.filter(
       (q) =>
         (show === "all" || (show === "read") === !!marks[q.id]) &&
+        (!board || q.sourceBoard === board) &&
+        (!year || String(q.sourceYear ?? "") === year) &&
         (!needle || haystack(q).toLowerCase().includes(needle)),
     );
-  }, [all, marks, show, search, haystack]);
+  }, [all, marks, show, search, board, year, haystack]);
 
   const read = all.filter((q) => marks[q.id]).length;
 
@@ -75,10 +86,42 @@ export function useReading<Q extends BaseQuestion>(all: Q[], haystack: (q: Q) =>
         <option value="unread">Not marked</option>
         <option value="read">Marked</option>
       </select>
+      {boards.length > 0 && (
+        <select
+          className="tb-select"
+          value={board}
+          onChange={(e) => setBoard(e.target.value)}
+          title="Filter by board"
+          aria-label="Board"
+        >
+          <option value="">Board</option>
+          {boards.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+      )}
+      {years.length > 0 && (
+        <select
+          className="tb-select"
+          value={year}
+          onChange={(e) => setYear(e.target.value)}
+          title="Filter by year"
+          aria-label="Year"
+        >
+          <option value="">Year</option>
+          {years.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
+      )}
     </>
   );
 
-  const filtered = show !== "all" || search.trim() !== "";
+  const filtered = show !== "all" || search.trim() !== "" || board !== "" || year !== "";
 
   return { shown, read, total: all.length, filtered, search, tools, num, overlays: toastNode };
 }
