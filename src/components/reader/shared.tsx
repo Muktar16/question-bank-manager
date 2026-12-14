@@ -33,6 +33,10 @@ export type ReadingInfo = {
   subtitle: string;
   /** the topic's own page in the library */
   backHref: string;
+  /** stable key for per-reading state (resume position) */
+  topicId: string;
+  /** which reading this is */
+  kind: "mcq" | "cq";
 };
 
 type Show = "all" | "unread" | "read" | "bookmarked";

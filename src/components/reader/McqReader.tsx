@@ -244,6 +244,14 @@ export function McqReader({
     ),
   }));
 
+  // Contents: the page where each sub-topic's first question lands.
+  const toc = (layout ?? [])
+    .map((pg, pi) => {
+      const first = pg.cols.flat().find((i) => head(i));
+      return first === undefined ? null : { label: shown[first].section ?? "", page: pi + 1 };
+    })
+    .filter((t): t is { label: string; page: number } => !!t);
+
   return (
     <>
       <ReaderShell
@@ -251,6 +259,8 @@ export function McqReader({
         pages={pages}
         backHref={info.backHref}
         format={format}
+        resumeKey={`${info.kind}:${info.topicId}`}
+        toc={toc}
         tools={
           <>
             {r.tools}

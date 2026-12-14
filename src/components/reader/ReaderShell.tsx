@@ -4,15 +4,39 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { TopBar } from "../TopBar";
 import { Icon } from "../icons";
 import { A4, formatVars, type PageFormat } from "./usePaginate";
+import { setPrefs, usePrefs, type FontStep, type Paper } from "./paper";
 
 const STEPS = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 const MAX_LIVE_THUMBS = 60;
 
 export type ReaderPage = { content: ReactNode; overflow?: boolean };
 
+/** Remembered positions, per reading: { "mcq:<topicId>": pageIndex }. */
+const POS_KEY = "qbank.pos.v1";
+
+function readPositions(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(POS_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function savePosition(key: string, pageIndex: number) {
+  try {
+    const all = readPositions();
+    all[key] = pageIndex;
+    localStorage.setItem(POS_KEY, JSON.stringify(all));
+  } catch {
+    /* private mode: positions just don't persist */
+  }
+}
+
 /**
  * PDF-reader chrome: toolbar with page number, zoom, fit, print; thumbnail
  * sidebar; grey canvas of white A4 pages. Pages are ordinary React UI.
+ * With `resumeKey`, the last page read is remembered per device and the
+ * reading resumes there next time.
  */
 export function ReaderShell({
   fileName,
@@ -20,12 +44,16 @@ export function ReaderShell({
   tools,
   backHref,
   format = A4,
+  resumeKey,
+  toc,
 }: {
   fileName: string;
   pages: ReaderPage[];
   tools?: ReactNode;
   backHref?: string;
   format?: PageFormat;
+  resumeKey?: string;
+  toc?: { label: string; page: number }[];
 }) {
   const viewerRef = useRef<HTMLElement>(null);
   const pageRefs = useRef<(HTMLElement | null)[]>([]);
@@ -36,6 +64,38 @@ export function ReaderShell({
   const [sidebar, setSidebar] = useState<boolean | null>(null);
   // Narrow screens (phones): fit the page to the width until the user zooms.
   const [autoFit, setAutoFit] = useState(true);
+  const [tab, setTab] = useState<"pages" | "contents">("pages");
+  const prefs = usePrefs();
+  const [paperMenu, setPaperMenu] = useState(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resumed = useRef(false);
+
+  // Mirror the preferences onto <html> so every paper surface — pages,
+  // thumbnails, the off-screen measure box — re-inks together. Leaving the
+  // reader returns the site to its default paper.
+  useEffect(() => {
+    document.documentElement.dataset.paper = prefs.paper;
+    document.documentElement.dataset.fs = prefs.fs;
+    return () => {
+      delete document.documentElement.dataset.paper;
+      delete document.documentElement.dataset.fs;
+    };
+  }, [prefs]);
+
+  useEffect(() => {
+    if (!paperMenu) return;
+    const close = (e: MouseEvent) => {
+      if ((e.target as Element)?.closest?.(".paper-ui, .aa-btn")) return;
+      setPaperMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPaperMenu(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [paperMenu]);
 
   const goTo = useCallback((i: number) => {
     const el = pageRefs.current[Math.max(0, Math.min(pageRefs.current.length - 1, i))];
@@ -52,7 +112,26 @@ export function ReaderShell({
     });
     setCurrent(idx);
     if (document.activeElement?.id !== "page-input") setPageText(String(idx + 1));
-  }, []);
+    if (resumeKey) {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => savePosition(resumeKey, idx), 600);
+    }
+  }, [resumeKey]);
+
+  // Resume once, after the pages first exist. A too-small page count means
+  // the layout is still measuring — wait for it instead of giving up.
+  useEffect(() => {
+    if (!resumeKey || pages.length === 0 || resumed.current) return;
+    const at = readPositions()[resumeKey];
+    if (!at || at <= 0) {
+      resumed.current = true;
+      return;
+    }
+    if (at < pages.length) {
+      goTo(at);
+      resumed.current = true;
+    }
+  }, [pages.length, resumeKey, goTo]);
 
   const fitWidth = useCallback(() => {
     const v = viewerRef.current;
@@ -157,6 +236,13 @@ export function ReaderShell({
         center={center}
         right={
           <>
+            <button
+              className="ibtn aa-btn"
+              title="Text size and paper"
+              onClick={() => setPaperMenu((v) => !v)}
+            >
+              <span className="aa">Aa</span>
+            </button>
             {tools}
             <button className="ibtn" title="Print / save as PDF" onClick={() => window.print()}>
               <Icon name="print" />
@@ -164,16 +250,76 @@ export function ReaderShell({
           </>
         }
       />
+      {paperMenu && (
+        <div className="paper-ui anno-ui no-print" style={{ position: "fixed", top: 54, right: 10, transform: "none" }}>
+          <div className="paper-row">
+            <span className="paper-lbl">Text</span>
+            {(["s", "m", "l", "xl"] as FontStep[]).map((s) => (
+              <button key={s} className={`anno-btn${prefs.fs === s ? " on" : ""}`} onClick={() => setPrefs({ fs: s })}>
+                {s.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <div className="paper-row">
+            <span className="paper-lbl">Paper</span>
+            {(
+              [
+                ["white", "White"],
+                ["sepia", "Sepia"],
+                ["dark", "Dark"],
+              ] as [Paper, string][]
+            ).map(([p, label]) => (
+              <button
+                key={p}
+                className={`paper-dot pd-${p}${prefs.paper === p ? " on" : ""}`}
+                title={label}
+                aria-label={`${label} paper`}
+                onClick={() => setPrefs({ paper: p })}
+              />
+            ))}
+          </div>
+        </div>
+      )}
       <div className="main" style={formatVars(format)}>
         <aside className={`sidebar${sidebar === null ? "" : sidebar ? " open" : " hidden"}`}>
-          {pages.map((p, i) => (
-            <div key={i} className={`thumb${i === current ? " active" : ""}`} onClick={() => goTo(i)}>
-              <div className="frame" inert>
-                {pages.length <= MAX_LIVE_THUMBS && <div className="page">{p.content}</div>}
-              </div>
-              <div className="num">{i + 1}</div>
+          {toc && toc.length > 0 && (
+            <div className="side-tabs no-print">
+              <button className={tab === "pages" ? "on" : undefined} onClick={() => setTab("pages")}>
+                Pages
+              </button>
+              <button className={tab === "contents" ? "on" : undefined} onClick={() => setTab("contents")}>
+                Contents
+              </button>
             </div>
-          ))}
+          )}
+          {(!toc || toc.length === 0 || tab === "pages") ? (
+            pages.map((p, i) => (
+              <div key={i} className={`thumb${i === current ? " active" : ""}`} onClick={() => goTo(i)}>
+                <div className="frame" inert>
+                  {pages.length <= MAX_LIVE_THUMBS && <div className="page">{p.content}</div>}
+                </div>
+                <div className="num">{i + 1}</div>
+              </div>
+            ))
+          ) : (
+            <nav className="toc">
+              {toc.map((t, i) => (
+                <button
+                  key={i}
+                  className={t.page === current + 1 ? "on" : undefined}
+                  onClick={() => {
+                    goTo(t.page - 1);
+                    if (window.innerWidth < 900) setSidebar(false);
+                  }}
+                >
+                  <span className="toc-label" title={t.label}>
+                    {t.label}
+                  </span>
+                  <span className="toc-p">{t.page}</span>
+                </button>
+              ))}
+            </nav>
+          )}
         </aside>
         <main
           className="viewer"

@@ -75,6 +75,8 @@ async function Reading({ params }: { params: Promise<{ topicId: string; type: st
     title: topic.name,
     subtitle: [crumbs.subject.name, ...parents].join(" · "),
     backHref: `/subjects/${crumbs.subject.id}`,
+    topicId,
+    kind: type,
   };
 
   const base = rows.map((q, i) => ({

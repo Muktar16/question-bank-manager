@@ -159,6 +159,13 @@ export function CqReader({
     ),
   }));
 
+  const toc = (layout ?? [])
+    .map((pg, pi) => {
+      const first = pg.cols[0].find((i) => head(i));
+      return first === undefined ? null : { label: shown[first].section ?? "", page: pi + 1 };
+    })
+    .filter((t): t is { label: string; page: number } => !!t);
+
   return (
     <>
       <ReaderShell
@@ -167,6 +174,8 @@ export function CqReader({
         tools={r.tools}
         backHref={info.backHref}
         format={format}
+        resumeKey={`${info.kind}:${info.topicId}`}
+        toc={toc}
       />
       <div className="measure" ref={measureRef} aria-hidden>
         <div className="fr" data-m="header" style={{ width: W }}>
