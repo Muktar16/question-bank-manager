@@ -3,20 +3,22 @@ import { connection } from "next/server";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { UploadForm } from "./UploadForm";
 import { aiAvailable } from "@/lib/extract/claude";
+import { openaiAvailable } from "@/lib/extract/openai";
 import { allTopicOptions } from "@/lib/catalog";
 
 export const metadata = { title: "Import · Admin" };
 
 async function AiStatus() {
   await connection(); // read the env at request time, not build time
-  return aiAvailable() ? (
+  const provider = openaiAvailable() ? "OpenAI" : aiAvailable() ? "Claude" : null;
+  return provider ? (
     <div className="alert info">
-      AI reading is on. Claude reads images, scanned PDFs and text, and sorts each question into MCQ or CQ.
+      AI reading is on — {provider} reads images, scanned PDFs and text, and sorts each question into MCQ or CQ.
     </div>
   ) : (
     <div className="alert warn">
-      AI reading is off: <code>ANTHROPIC_API_KEY</code> isn&apos;t set. Pasted text, .txt files and PDFs that
-      contain real text still work with the built-in parser. Images and scanned PDFs need the key.
+      AI reading is off: set <code>OPENAI_API_KEY</code> or <code>ANTHROPIC_API_KEY</code>. Pasted text, .txt files
+      and PDFs that contain real text still work with the built-in parser. Images and scanned PDFs need a key.
     </div>
   );
 }

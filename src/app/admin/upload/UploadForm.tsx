@@ -192,7 +192,7 @@ export function UploadForm({ topics }: { topics: TopicOption[] }) {
                   </a>
                   <div className="muted small">
                     {new Date(r.createdAt).toLocaleString()}
-                    {r.method && ` · read by ${r.method === "ai" ? "Claude" : "rule parser"}`}
+                    {r.method && ` · read by ${r.method === "ai" ? "Claude" : r.method === "rules" ? "rule parser" : r.method}`}
                   </div>
                 </td>
                 <td>

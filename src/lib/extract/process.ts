@@ -6,10 +6,22 @@ import type { Upload } from "@/db/schema";
 import { matchBoard, matchYear } from "@/lib/boards";
 import { cleanCq, cleanMcq, contentHash } from "@/lib/questions";
 import { aiAvailable, extractWithClaude } from "./claude";
+import { openaiAvailable, extractWithOpenai } from "./openai";
 import { parseWithRules } from "./rules";
 import type { ExtractInput, ExtractedQuestion } from "./types";
 
 const { uploads, questions } = schema;
+
+/**
+ * Which AI reads uploaded papers, by which key is present. OPENAI_API_KEY
+ * wins; ANTHROPIC_API_KEY is the fallback; no key means the offline rule
+ * parser only.
+ */
+function aiExtractor(): { run: (input: ExtractInput) => Promise<{ questions: ExtractedQuestion[] }>; method: string } | null {
+  if (openaiAvailable()) return { run: extractWithOpenai, method: "openai" };
+  if (aiAvailable()) return { run: extractWithClaude, method: "claude" };
+  return null;
+}
 
 async function pdfText(data: Buffer): Promise<string> {
   const pdf = await getDocumentProxy(new Uint8Array(data));
@@ -18,25 +30,26 @@ async function pdfText(data: Buffer): Promise<string> {
 }
 
 async function extract(u: Upload): Promise<{ questions: ExtractedQuestion[]; skipped: number; method: string }> {
-  if (aiAvailable()) {
+  const ai = aiExtractor();
+  if (ai) {
     const input: ExtractInput =
       u.kind === "image"
         ? { kind: "image", mimeType: u.mimeType, data: u.data! }
         : u.kind === "pdf"
           ? { kind: "pdf", data: u.data! }
           : { kind: "text", text: u.textContent ?? "" };
-    const { questions } = await extractWithClaude(input);
-    return { questions, skipped: 0, method: "ai" };
+    const { questions } = await ai.run(input);
+    return { questions, skipped: 0, method: ai.method };
   }
 
   if (u.kind === "image") {
-    throw new Error("Reading images needs the Claude API. Add ANTHROPIC_API_KEY to .env.local and restart the server.");
+    throw new Error("Reading images needs an AI key — set OPENAI_API_KEY or ANTHROPIC_API_KEY in .env.local and restart the server.");
   }
   let text = u.textContent ?? "";
   if (u.kind === "pdf") {
     text = await pdfText(u.data!);
     if (text.replace(/\s/g, "").length < 30) {
-      throw new Error("This PDF has no text layer (probably a scan). Reading it needs the Claude API key.");
+      throw new Error("This PDF has no text layer (probably a scan). Reading it needs an AI key — set OPENAI_API_KEY or ANTHROPIC_API_KEY.");
     }
   }
   return { ...parseWithRules(text), method: "rules" };

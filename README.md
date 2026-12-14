@@ -29,8 +29,9 @@ Without a key, pasted text, `.txt` files and text-based PDFs are still read by t
 
 | Mode | When | How |
 |---|---|---|
+| OpenAI | `OPENAI_API_KEY` is set (wins over Claude) | The file (image, PDF or text) goes to GPT-4o with a strict JSON schema. Same contract as Claude: exact transcription in Bangla or English, formulae in LaTeX between `$…$`, `mcq`/`cq` labels, answer key, subject, board, year and figure descriptions. Optional `OPENAI_MODEL` switches the model. |
 | Claude (`claude-opus-5-5`) | `ANTHROPIC_API_KEY` is set | The file (image, PDF or text) goes to Claude with a JSON schema. Claude transcribes each question exactly as printed, in Bangla or English, writing formulae in LaTeX between `$…$`. It labels each one `mcq` or `cq` and returns the options or the (a)–(d) parts with marks. It also returns the answer key if the paper has one, the subject, the board and year if printed, and a text description of any figure. |
-| Rule parser | No key | Splits text at numbered questions (`1.`, `১।`) and finds labels `(a)`–`(d)` or `(ক)`–`(ঘ)`. If 3 or more labelled items end in a marks number (1–4), the question is a CQ. Otherwise 3–4 short items make it an MCQ. Picks up `Ans: b` or `উত্তর: খ` lines as the answer. |
+| Rule parser | No AI key | Splits text at numbered questions (`1.`, `১।`) and finds labels `(a)`–`(d)` or `(ক)`–`(ঘ)`. If 3 or more labelled items end in a marks number (1–4), the question is a CQ. Otherwise 3–4 short items make it an MCQ. Picks up `Ans: b` or `উত্তর: খ` lines as the answer. |
 
 Every question is fingerprinted (case and whitespace ignored), so uploading the same paper twice doesn't create duplicates.
 
@@ -84,6 +85,7 @@ src/lib/user-auth.ts           reader accounts: scrypt password hashing, session
 src/app/signin/                sign-in / create-account page and actions
 src/app/admin/actions.ts       all admin Server Actions
 src/lib/extract/claude.ts      Claude call with structured output
+src/lib/extract/openai.ts      OpenAI (GPT-4o) call — same schema, chosen when OPENAI_API_KEY is set
 src/lib/extract/rules.ts       offline text parser
 src/lib/extract/process.ts     extract → validate → dedupe → save
 src/app/api/uploads/           POST upload, GET status, GET original file
@@ -111,7 +113,7 @@ src/components/reader/         ReaderShell (viewer chrome, Aa menu, resume, cont
 4. **App: [Vercel](https://vercel.com)** (free Hobby plan) → *Add New Project* → import the repo. Under *Environment Variables* add:
    - `DATABASE_URL`: the Neon connection string
    - `ADMIN_PASSWORD`: a long password (required, or admin stays locked)
-   - `ANTHROPIC_API_KEY`: optional, only needed to import images or scans
+   - `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`: optional, only needed to import images or scans
 5. Deploy. Every later `git push` redeploys automatically.
 
 Limits of the free plans:
