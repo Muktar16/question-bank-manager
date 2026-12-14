@@ -52,6 +52,20 @@ button { font-family: inherit; }
 }
 .nav a:hover { background: rgba(255,255,255,.08); color: #fff; }
 .nav a.on { background: rgba(138,180,248,.18); color: var(--accent); }
+.nav-auth {
+  display: inline-block; border: 0; background: none; margin-left: 4px; padding: 6px 10px; border-radius: 14px;
+  font: 13px var(--ui-font); color: #c8ccd0; text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+.nav-auth:hover { background: rgba(255,255,255,.08); color: #fff; }
+.nav-user { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; min-width: 0; }
+.nav-user .avatar {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: rgba(138,180,248,.25); color: var(--accent); font: 600 12px var(--ui-font); flex-shrink: 0;
+}
+.nav-user-name {
+  color: #c8ccd0; font-size: 13px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nav-user form { display: flex; }
 .ibtn {
   width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--chrome-text);
   cursor: pointer; display: grid; place-items: center; flex-shrink: 0;

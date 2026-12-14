@@ -8,6 +8,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -172,3 +173,58 @@ export type Topic = typeof topics.$inferSelect;
 export type Question = typeof questions.$inferSelect;
 export type QuestionFigure = typeof questionFigures.$inferSelect;
 export type Upload = typeof uploads.$inferSelect;
+
+/* ------------------------------------------------------------------ */
+/* Readers: accounts, sessions and synced read marks                   */
+/* ------------------------------------------------------------------ */
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(),
+  name: text("name"),
+  /** scrypt: "scrypt$<salt>$<hash>" — hashed with node:crypto, no external service */
+  passwordHash: text("password_hash").notNull(),
+  createdAt: createdAt(),
+});
+
+/** One row per signed-in device; the cookie holds the raw token, we keep its hash. */
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tokenHash: text("token_hash").notNull().unique(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+export type MarkData = { /** stroke path in the number button's pixel space */ d: string; /** drawn at (ms) */ at: number };
+
+/**
+ * The reader's pen marks, one per question. A null `mark` is a tombstone: the
+ * reader erased it later than `at`, so a re-draw from another device with an
+ * older `at` must not resurrect it.
+ */
+export const readMarks = pgTable(
+  "read_marks",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    mark: jsonb("mark").$type<MarkData | null>(),
+    at: integer("at").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("read_marks_user_question_key").on(t.userId, t.questionId)],
+);
+
+export type User = typeof users.$inferSelect;
+export type Session = typeof sessions.$inferSelect;
+export type ReadMark = typeof readMarks.$inferSelect;

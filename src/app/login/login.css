@@ -21,5 +21,9 @@
 .login-form button:hover { background: #1d44b5; }
 .login-form button:disabled { opacity: .6; }
 .login-err { margin: 0; color: #c62828; font-size: 13px; }
+.linklike {
+  border: 0; background: none; padding: 0; color: #2554d8; font: inherit; cursor: pointer;
+}
+.linklike:hover { text-decoration: underline; }
 .login-back { display: inline-block; margin-top: 18px; color: #6b7280; text-decoration: none; font-size: 13px; }
 .login-back:hover { color: #2554d8; }

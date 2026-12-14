@@ -15,6 +15,13 @@
       "when": 1797278346158,
       "tag": "0001_fresh_tiger_shark",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797280232507,
+      "tag": "0002_redundant_scourge",
+      "breakpoints": true
     }
   ]
 }
