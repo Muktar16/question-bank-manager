@@ -246,6 +246,9 @@ export function useAnnotations(initial: Annotation[], signedIn: boolean) {
   const openNoteFor = useCallback(
     (spotOrAnn: SelectionSpot | Annotation) => {
       if (!signedIn) return requireSignIn();
+      // The note editor replaces any floating chrome above it.
+      setSpot(null);
+      setPopover(null);
       if ("questionId" in spotOrAnn && "quote" in spotOrAnn && !("userId" in spotOrAnn)) {
         setNoteDraft({ spot: spotOrAnn, body: "" });
       } else {

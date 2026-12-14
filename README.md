@@ -3,7 +3,9 @@
 A question bank for HSC (and later SSC, BCS…) with an admin panel and a reader that looks like a printed book.
 
 - **Admins** build the bank: Class/Semester → Subject → Topics (nested to any depth, e.g. *Chapter 2 → Part 1: Atomic Models*) → MCQ and CQ questions. Questions can be typed in one at a time or imported in bulk from images, PDFs or text.
-- **Readers** pick a subject and topic and read its questions on paper-like pages (A4 on desktop, a smaller one-column page on phones). Swiping a finger across a question number draws a pen stroke that marks it as read. Tapping it draws a tick. The marks are still there on the next visit.
+- **Readers** pick a subject and topic and read its questions on paper-like pages (A4 on desktop, a smaller one-column page on phones). Swiping a finger across a question number draws a pen stroke that marks it as read; selecting words highlights them in five colors, underlines or strikes them, attaches a note, or bookmarks the question.
+- **Accounts are optional.** Reading is public and marks work per device out of the box; signing in (email + password) makes marks, highlights and bookmarks follow the reader to every device.
+- The reading experience: sepia or dark paper, four text sizes, a contents drawer with real page numbers, and it reopens where you left off.
 
 ## Setup
 
@@ -36,15 +38,17 @@ Uploads are processed in the background after the request returns (`after()` in 
 
 ## Screens
 
-Reader (no login):
+Reader (reading is public; signing in is optional):
 
 - `/`: library of classes and their subjects
 - `/subjects/[id]`: contents page, the topic tree with MCQ/CQ counts
 - `/read/[topicId]/mcq|cq`: the reader. Reading a chapter includes its parts, each under its own heading. Questions can carry real figures (uploaded images) and typeset maths — write `$x^2$` or `$$\frac{a}{b}$$` in any stem, option, part or explanation and KaTeX renders it.
-  - **Read marks**: swipe across a question number to strike it with a pen stroke, or tap to draw a tick. Tap a marked number to erase it (there's an Undo). Marks are kept in the browser's `localStorage` (`src/components/reader/marks.ts`), so they belong to that device until accounts exist.
-  - Filter by *All / Not marked / Marked*, search, and a progress bar.
+  - **Read marks**: swipe across a question number to strike it with a pen stroke, or tap to draw a tick. Tap a marked number to erase it (there's an Undo). Marks live in `localStorage` and, for signed-in readers, sync to the server in the background — guest marks merge into the account on first sign-in, and an erase on one phone is not undone by an older stroke from a laptop.
+  - **Annotations** (sign in to use): select words in a question to highlight them in five colors, underline, strike, or attach a note. Click a mark to recolor, edit or remove it. Bookmark questions with the flag in the corner and filter by *Bookmarked*.
+  - Filter by *All / Not marked / Marked / Bookmarked*, by board and by year, plus search and a progress bar.
   - MCQ: tap the answer circles, **Check answers** for a score, 👁 shows the answer key together with each question's explanation (ব্যাখ্যা).
-  - Print / save as PDF.
+  - The **Aa** menu switches paper (white / sepia / dark) and text size (S–XL); the reading reopens on the page you left; the sidebar's Contents tab lists each sub-topic with its page number. Print / save as PDF — always white paper.
+- `/signin`: email + password, one card for sign-in and account creation.
 
 Admin (`/admin`) is a standard dashboard (sidebar, cards, tables), separate from the reader's paper look. Its styles are in `src/app/admin/admin.css`:
 
@@ -60,7 +64,8 @@ Deleting a class, subject or topic deletes everything below it in the catalogue.
 ## Structure
 
 ```
-src/db/schema.ts               levels → subjects → topics (tree) → questions + question_figures; uploads
+src/db/schema.ts               levels → subjects → topics (tree) → questions + question_figures; users,
+                               sessions, read_marks, annotations; uploads
                                questions has one row per question: `type` + JSON `body`
                                (MCQ options/answer, CQ parts) plus board/year, explanation and figure note.
                                Figures are real images, stored as bytes in `question_figures` and served by
@@ -69,15 +74,28 @@ src/db/schema.ts               levels → subjects → topics (tree) → questio
 src/lib/catalog.ts             topic tree, breadcrumbs, descendants, topic picker data
 src/lib/boards.ts              the nine boards, and board/year parsing out of free text
 src/lib/questions.ts           validation and duplicate fingerprint
+src/lib/annotate.ts            the annotation anchor model: every LaTeX segment counts as one
+                               character in a "display projection", so a selection's offsets replay
+                               over the raw text at render time. scripts/test-annotate.ts tests it.
+src/lib/user-auth.ts           reader accounts: scrypt password hashing, session tokens (stored
+                               hashed), currentUser() from the cookie
+src/app/signin/                sign-in / create-account page and actions
 src/app/admin/actions.ts       all admin Server Actions
 src/lib/extract/claude.ts      Claude call with structured output
 src/lib/extract/rules.ts       offline text parser
 src/lib/extract/process.ts     extract → validate → dedupe → save
 src/app/api/uploads/           POST upload, GET status, GET original file
+src/app/api/figures/[id]/file/ serves a question figure's bytes (immutable cache)
+src/app/api/me                 the signed-in reader, or null
+src/app/api/marks/             GET + batched last-write-wins POST of pen marks
+src/app/api/annotations/       create, edit and delete highlights/notes/bookmarks
 src/components/admin/          node controls, question form, topic picker
-src/components/reader/         ReaderShell (viewer chrome), usePaginate (A4 / pocket page packing),
-                               McqReader, CqReader, MarkNum (pen-mark gesture), marks (storage),
-                               MathText (KaTeX), shared (figure block, explanation, source line)
+src/components/reader/         ReaderShell (viewer chrome, Aa menu, resume, contents drawer),
+                               usePaginate (A4 / pocket page packing), McqReader, CqReader,
+                               MarkNum (pen-mark gesture), marks (local-first store + server sync),
+                               MathText (KaTeX), AnnotatedText + useAnnotations + AnnotationUI
+                               (selection → toolbar → highlights/notes), paper (theme/text-size prefs),
+                               shared (figure block, explanation, source line, filters)
 ```
 
 ## Deploy for free (Vercel + Neon)
@@ -102,6 +120,8 @@ Limits of the free plans:
 ## Notes
 
 - `/admin` is protected by one shared password, `ADMIN_PASSWORD`. `src/proxy.ts` guards the pages and the import API, and every admin Server Action checks the session too. In production with no `ADMIN_PASSWORD`, admin is locked. In development with no `ADMIN_PASSWORD`, admin is open.
-- Read marks live in `localStorage`. When readers get accounts, change only `src/components/reader/marks.ts` to sync with the server.
+- Reader accounts are separate from the admin password: `users` + `sessions` tables, scrypt hashes, 90-day cookies (`src/lib/user-auth.ts`).
+- Pen marks are local-first (`localStorage`), so they work offline and without an account; signed-in readers sync in the background (`/api/marks`, last-write-wins by timestamp). Annotations, in contrast, live on the server and need an account.
+- Annotation anchors are stored as character offsets over each field's *display projection* (math segments count as one character), plus the selected text as a quote. If a question is later edited so the quote no longer matches, the annotation hides instead of decorating the wrong words.
 - Background processing uses `after()`, which runs inside the web server process. That works for `next start` on your own server. On serverless hosting, move processing to a job queue.
 - Very long PDFs (hundreds of questions) can exceed what one Claude response can hold. Split them into smaller files.

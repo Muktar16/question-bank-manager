@@ -97,6 +97,7 @@ async function Reading({ params }: { params: Promise<{ topicId: string; type: st
   if (type === "mcq") {
     return (
       <McqReader
+        key={user ? "signed-in" : "guest"}
         info={info}
         questions={base.map(({ body, ...q }) => ({ ...q, ...(body as McqBody) }))}
         annotations={anns}
@@ -106,6 +107,7 @@ async function Reading({ params }: { params: Promise<{ topicId: string; type: st
   }
   return (
     <CqReader
+      key={user ? "signed-in" : "guest"}
       info={info}
       questions={base.map(({ body, ...q }) => ({ ...q, ...(body as CqBody) }))}
       annotations={anns}

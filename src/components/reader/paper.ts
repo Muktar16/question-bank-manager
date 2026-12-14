@@ -16,8 +16,6 @@ export type PaperPrefs = { paper: Paper; fs: FontStep };
 const KEY = "qbank.paper.v1";
 export const DEFAULTS: PaperPrefs = { paper: "white", fs: "m" };
 
-export const FS_PX: Record<FontStep, string> = { s: "13.5px", m: "15px", l: "17px", xl: "19px" };
-
 function read(): PaperPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");

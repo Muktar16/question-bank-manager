@@ -43,6 +43,7 @@ let queue: Op[] | null = null;
 /** null = not checked yet; the answer arrives from /api/me */
 let signedIn: boolean | null = null;
 let hydrated = false;
+let checking = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 /* ------------------------------- storage --------------------------------- */
@@ -98,15 +99,23 @@ function writeQueue() {
 /* -------------------------------- server --------------------------------- */
 
 function ensureSession() {
-  if (signedIn !== null) return;
-  signedIn = false;
+  // Re-checked on every reader mount while signed out: sign-in and sign-out
+  // are client-side navigations, so a stale "guest" would never sync.
+  if (signedIn === true || checking) return;
+  checking = true;
   fetch("/api/me", { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : null))
     .then((user) => {
-      signedIn = !!user;
-      if (signedIn) hydrate();
+      checking = false;
+      const now = !!user;
+      if (signedIn === true && !now) hydrated = false; // signed out elsewhere
+      signedIn = now;
+      if (now) hydrate();
+      notify();
     })
-    .catch(() => {});
+    .catch(() => {
+      checking = false;
+    });
 }
 
 /** One-time merge of the server's marks with this device's, then push what won locally. */
