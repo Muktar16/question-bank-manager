@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Annotation, CqPart } from "@/db/schema";
+import { Icon } from "../icons";
 import { AnnotatedText } from "./AnnotatedText";
 import { AnnotationUI } from "./AnnotationUI";
 import { BookmarkButton } from "./BookmarkButton";
@@ -17,6 +18,7 @@ import {
   type ReadingInfo,
 } from "./shared";
 import { contentWidth, usePageFormat, usePaginate } from "./usePaginate";
+import { MathText } from "./MathText";
 
 export type CqView = BaseQuestion & { parts: CqPart[] };
 
@@ -26,6 +28,7 @@ function CqItem({
   q,
   num,
   head,
+  showSol,
   ann,
   onAnnotationClick,
   bookmarked,
@@ -35,6 +38,7 @@ function CqItem({
   q: CqView;
   num: ReactNode;
   head: boolean;
+  showSol: boolean;
   ann: Annotation[];
   onAnnotationClick: (a: Annotation, el: HTMLElement) => void;
   bookmarked: boolean;
@@ -54,7 +58,7 @@ function CqItem({
       <FigureBlock q={q} />
       <ul className="parts">
         {q.parts.map((p, j) => (
-          <li key={j}>
+          <li key={j} className={p.solution && showSol ? "has-sol" : undefined}>
             <span className="t">
               ({p.label}){" "}
               <span className="pre">
@@ -72,6 +76,18 @@ function CqItem({
           </li>
         ))}
       </ul>
+      {showSol &&
+        q.parts.some((p) => p.solution) && (
+          <div className="sols">
+            {q.parts
+              .filter((p) => p.solution)
+              .map((p, j) => (
+                <div className="sol" key={j}>
+                  <span className="sol-l">({p.label})</span> <MathText text={p.solution!} />
+                </div>
+              ))}
+          </div>
+        )}
       <div style={{ marginLeft: 34 }}>
         <SourceLine q={q} />
       </div>
@@ -93,10 +109,17 @@ export function CqReader({
   const anno = useAnnotations(annotations, signedIn);
   const r = useReading(questions, haystack, { bookmarkIds: anno.bookmarks });
   const { shown } = r;
+  const [revealSol, setRevealSol] = useState(false);
   const format = usePageFormat();
-  const { measureRef, layout } = usePaginate(1, shown.map((q) => q.id).join(","), format);
+  // Solutions add height: re-measure when they are revealed.
+  const { measureRef, layout } = usePaginate(
+    1,
+    shown.map((q) => q.id).join(",") + (revealSol ? "+sol" : ""),
+    format,
+  );
   const W = contentWidth(format);
   const head = (i: number) => !!shown[i].section && shown[i].section !== shown[i - 1]?.section;
+  const hasSolutions = shown.some((q) => q.parts.some((p) => p.solution));
 
   const header = (
     <>
@@ -110,7 +133,8 @@ export function CqReader({
       </div>
       <p className="note">
         [N.B. — Figures in the right margin are full marks. Swipe across a question number, or tap it, to mark it as
-        read. Select words to highlight or add a note.]
+        read. Select words to highlight or add a note.
+        {hasSolutions ? " The 👁 toggle shows the solutions." : ""}]
       </p>
     </>
   );
@@ -131,6 +155,7 @@ export function CqReader({
         q={q}
         num={r.num(q)}
         head={head(i)}
+        showSol={revealSol}
         ann={anno.annotationsFor(q.id)}
         onAnnotationClick={anno.onAnnotationClick}
         bookmarked={anno.bookmarks.has(q.id)}
@@ -171,7 +196,20 @@ export function CqReader({
       <ReaderShell
         fileName={`${info.title} — CQ.pdf`}
         pages={pages}
-        tools={r.tools}
+        tools={
+          <>
+            {r.tools}
+            {hasSolutions && (
+              <button
+                className={`ibtn${revealSol ? " on" : ""}`}
+                title={revealSol ? "Hide solutions" : "Show solutions"}
+                onClick={() => setRevealSol((v) => !v)}
+              >
+                <Icon name="eye" />
+              </button>
+            )}
+          </>
+        }
         backHref={info.backHref}
         format={format}
         resumeKey={`${info.kind}:${info.topicId}`}
@@ -188,6 +226,7 @@ export function CqReader({
                 q={q}
                 num={<span className="qnum">{q.n}.</span>}
                 head={head(i)}
+                showSol={revealSol}
                 ann={anno.annotationsFor(q.id)}
                 onAnnotationClick={anno.onAnnotationClick}
                 bookmarked={anno.bookmarks.has(q.id)}

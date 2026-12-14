@@ -151,9 +151,15 @@ export async function saveQuestion(_prev: QuestionFormState, fd: FormData): Prom
     const labels = fd.getAll("partLabel").map(String);
     const texts = fd.getAll("partText").map(String);
     const marks = fd.getAll("partMarks").map(String);
+    const solutions = fd.getAll("partSolution").map(String);
     const parts: CqPart[] = texts.map((text, i) => {
       const m = parseInt(marks[i] ?? "", 10);
-      return { label: labels[i] ?? "", text, marks: Number.isFinite(m) ? m : null };
+      return {
+        label: labels[i] ?? "",
+        text,
+        marks: Number.isFinite(m) ? m : null,
+        solution: solutions[i]?.trim() || null,
+      };
     });
     clean = cleanCq(stem, parts);
   } else {

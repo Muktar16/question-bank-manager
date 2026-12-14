@@ -191,6 +191,9 @@ tr:hover .node-name .link-btn, .card-h:hover .node-name .link-btn, .page-header 
 .fig-row img { width: 56px; height: 56px; object-fit: contain; border: 1px solid var(--a-border); border-radius: 6px; background: #fff; flex-shrink: 0; }
 .fig-row .input { flex: 1; }
 
+.part-block { display: grid; gap: 6px; }
+.part-sol { font-size: 13px; }
+
 .opt-edit, .part-edit { display: grid; gap: 8px; }
 .opt-row, .part-row { display: flex; gap: 8px; align-items: center; }
 .opt-row .input { flex: 1; }

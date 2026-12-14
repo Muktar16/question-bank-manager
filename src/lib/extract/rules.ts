@@ -104,7 +104,7 @@ function parseBlock(block: string): ExtractedQuestion | null {
       stem,
       options: [],
       answerIndex: null,
-      parts: withMarks.map((i) => ({ label: i.raw, text: tidyLines(i.text), marks: i.marks })),
+      parts: withMarks.map((i) => ({ label: i.raw, text: tidyLines(i.text), marks: i.marks, solution: null })),
     };
   }
 

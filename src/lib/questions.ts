@@ -37,7 +37,12 @@ export function cleanMcq(stem: string, options: string[], answer: number | null)
 export function cleanCq(stem: string, parts: CqPart[]): CleanQuestion | string {
   stem = stem.trim();
   const kept = parts
-    .map((p) => ({ label: p.label.trim() || "?", text: p.text.trim(), marks: p.marks }))
+    .map((p) => ({
+      label: p.label.trim() || "?",
+      text: p.text.trim(),
+      marks: p.marks,
+      solution: p.solution?.trim() || null,
+    }))
     .filter((p) => p.text);
   if (!kept.length) return "A CQ needs at least one question part.";
   if (!stem && kept.length < 2) return "Write the stimulus (উদ্দীপক) or at least two parts.";

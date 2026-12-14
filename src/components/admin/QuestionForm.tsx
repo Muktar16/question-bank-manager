@@ -126,42 +126,52 @@ function CqFields({ draft }: { draft: QuestionDraft }) {
       <label className="label">Questions · total {total} marks</label>
       <div className="part-edit">
         {parts.map((p, i) => (
-          <div key={i} className="part-row">
-            <input
-              className="input lbl-in"
-              name="partLabel"
-              value={p.label}
-              onChange={(e) => set(i, { label: e.target.value })}
-              aria-label="Label"
-            />
+          <div key={i} className="part-block">
+            <div className="part-row">
+              <input
+                className="input lbl-in"
+                name="partLabel"
+                value={p.label}
+                onChange={(e) => set(i, { label: e.target.value })}
+                aria-label="Label"
+              />
+              <textarea
+                className="input grow"
+                name="partText"
+                rows={1}
+                value={p.text}
+                onChange={(e) => set(i, { text: e.target.value })}
+                placeholder={`Question (${p.label})`}
+              />
+              <input
+                className="input marks-in"
+                name="partMarks"
+                type="number"
+                min={0}
+                max={20}
+                value={p.marks ?? ""}
+                onChange={(e) => set(i, { marks: e.target.value === "" ? null : Number(e.target.value) })}
+                aria-label="Marks"
+              />
+              {parts.length > 1 && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  title="Remove part"
+                  onClick={() => setParts((ps) => ps.filter((_, j) => j !== i))}
+                >
+                  ×
+                </button>
+              )}
+            </div>
             <textarea
-              className="input grow"
-              name="partText"
-              rows={1}
-              value={p.text}
-              onChange={(e) => set(i, { text: e.target.value })}
-              placeholder={`Question (${p.label})`}
+              className="input part-sol"
+              name="partSolution"
+              rows={2}
+              defaultValue={p.solution ?? ""}
+              placeholder="Solution (optional) · shows with the answer toggle · $x^2$ for maths"
+              aria-label={`Solution (${p.label})`}
             />
-            <input
-              className="input marks-in"
-              name="partMarks"
-              type="number"
-              min={0}
-              max={20}
-              value={p.marks ?? ""}
-              onChange={(e) => set(i, { marks: e.target.value === "" ? null : Number(e.target.value) })}
-              aria-label="Marks"
-            />
-            {parts.length > 1 && (
-              <button
-                type="button"
-                className="link-btn"
-                title="Remove part"
-                onClick={() => setParts((ps) => ps.filter((_, j) => j !== i))}
-              >
-                ×
-              </button>
-            )}
           </div>
         ))}
       </div>

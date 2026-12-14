@@ -78,7 +78,13 @@ export const topics = pgTable(
 export const QUESTION_TYPES = ["mcq", "cq"] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
-export type CqPart = { label: string; text: string; marks: number | null };
+export type CqPart = {
+  label: string;
+  text: string;
+  marks: number | null;
+  /** worked solution (উত্তর/সমাধান), optional; absent on older rows */
+  solution?: string | null;
+};
 export type McqBody = { options: string[]; /** index into options, null if unknown */ answer: number | null };
 export type CqBody = { parts: CqPart[] };
 export type QuestionBody = McqBody | CqBody;

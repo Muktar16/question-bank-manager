@@ -47,6 +47,7 @@ Reader (reading is public; signing in is optional):
   - **Annotations** (sign in to use): select words in a question to highlight them in five colors, underline, strike, or attach a note. Click a mark to recolor, edit or remove it. Bookmark questions with the flag in the corner and filter by *Bookmarked*.
   - Filter by *All / Not marked / Marked / Bookmarked*, by board and by year, plus search and a progress bar.
   - MCQ: tap the answer circles, **Check answers** for a score, 👁 shows the answer key together with each question's explanation (ব্যাখ্যা).
+  - CQ: the 👁 toggle shows worked solutions for the parts that have them (typed in the admin form or captured from the paper on import).
   - The **Aa** menu switches paper (white / sepia / dark) and text size (S–XL); the reading reopens on the page you left; the sidebar's Contents tab lists each sub-topic with its page number. Print / save as PDF — always white paper.
 - `/signin`: email + password, one card for sign-in and account creation.
 
@@ -67,7 +68,8 @@ Deleting a class, subject or topic deletes everything below it in the catalogue.
 src/db/schema.ts               levels → subjects → topics (tree) → questions + question_figures; users,
                                sessions, read_marks, annotations; uploads
                                questions has one row per question: `type` + JSON `body`
-                               (MCQ options/answer, CQ parts) plus board/year, explanation and figure note.
+                               (MCQ options/answer, CQ parts — with per-part solutions — plus board/year,
+                               explanation and figure note).
                                Figures are real images, stored as bytes in `question_figures` and served by
                                /api/figures/[id]/file. A new question type needs a new body shape, form and
                                reader, not a new table.

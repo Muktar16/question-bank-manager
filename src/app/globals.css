@@ -192,6 +192,11 @@ button { font-family: inherit; }
 }
 .explain-tag { font-weight: bold; color: var(--paper-panel-ink); margin-right: 5px; }
 
+/* CQ worked solutions, shown with the 👁 toggle */
+.sols { margin: 4px 0 2px 34px; border-left: 2px solid var(--paper-panel-line); padding-left: 10px; }
+.sol { font-size: 0.867em; line-height: 1.45; color: var(--paper-soft); padding: 2px 0; }
+.sol-l { font-weight: bold; color: var(--paper-panel-ink); margin-right: 4px; }
+
 /* ---------- annotations ---------- */
 .cq-item { position: relative; }
 mark.hl { background: transparent; color: inherit; padding: 0 1px; border-radius: 2px; cursor: pointer; }

@@ -19,6 +19,7 @@ export const ExtractedQuestionSchema = z.object({
       label: z.string(),
       text: z.string(),
       marks: z.number().int().nullable(),
+      solution: z.string().nullable(),
     }),
   ),
   hasFigure: z.boolean(),

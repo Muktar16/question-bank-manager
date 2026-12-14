@@ -49,6 +49,7 @@ export function QuestionPreview({
           ))}
         </ul>
       )}
+      {"parts" in body && body.parts.some((p) => p.solution) && <span className="badge">সমাধান ✓</span>}
       {(sourceHead || q.source) && (
         <div className="muted small">
           Source: {sourceHead}
