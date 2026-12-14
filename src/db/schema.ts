@@ -228,3 +228,57 @@ export const readMarks = pgTable(
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type ReadMark = typeof readMarks.$inferSelect;
+
+/* ------------------------------------------------------------------ */
+/* Annotations: highlights, underlines, strikes, notes, bookmarks      */
+/* ------------------------------------------------------------------ */
+
+export const ANNOTATION_KINDS = ["highlight", "underline", "strike", "note", "bookmark"] as const;
+export type AnnotationKind = (typeof ANNOTATION_KINDS)[number];
+
+export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink", "orange"] as const;
+export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
+
+/**
+ * Where a selection sits in the question's source text. Offsets are UTF-16
+ * code units over the field's "display projection": every LaTeX segment
+ * counts as one \uFFFC character, so the same numbers work at selection time
+ * (over the rendered DOM) and at render time (over the raw string).
+ */
+export type AnnotationAnchor = {
+  field: "stem" | "option" | "part" | "explanation";
+  /** which option/part; ignored for stem and explanation (use 0) */
+  index: number;
+  start: number;
+  end: number;
+};
+
+/**
+ * Reader annotations. Highlights/underlines/strikes point at a text range;
+ * notes point at a range too (the annotated words carry the note chip);
+ * bookmarks have no anchor — they attach to the whole question.
+ */
+export const annotations = pgTable(
+  "annotations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<AnnotationKind>().notNull(),
+    color: text("color").$type<HighlightColor>(),
+    anchor: jsonb("anchor").$type<AnnotationAnchor | null>(),
+    /** exact projected substring at creation; render verifies it still matches */
+    quote: text("quote"),
+    /** note text (kind = note) */
+    body: text("body"),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("annotations_user_question_idx").on(t.userId, t.questionId)],
+);
+
+export type Annotation = typeof annotations.$inferSelect;

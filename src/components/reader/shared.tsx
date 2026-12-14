@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import type { Annotation } from "@/db/schema";
 import { useToast } from "../Modal";
-import { MathText } from "./MathText";
+import { AnnotatedText } from "./AnnotatedText";
 import { MarkNum } from "./MarkNum";
 import { setMark, useMarks, type Mark } from "./marks";
 
@@ -34,10 +35,15 @@ export type ReadingInfo = {
   backHref: string;
 };
 
-type Show = "all" | "unread" | "read";
+type Show = "all" | "unread" | "read" | "bookmarked";
 
 /** Search, board/year and read/unread filters, read marks and the undo toast, shared by both readers. */
-export function useReading<Q extends BaseQuestion>(all: Q[], haystack: (q: Q) => string) {
+export function useReading<Q extends BaseQuestion>(
+  all: Q[],
+  haystack: (q: Q) => string,
+  /** provided when the reader supports bookmarks */
+  opts?: { bookmarkIds?: Set<string> },
+) {
   const marks = useMarks();
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<Show>("all");
@@ -54,14 +60,16 @@ export function useReading<Q extends BaseQuestion>(all: Q[], haystack: (q: Q) =>
 
   const shown = useMemo(() => {
     const needle = search.trim().toLowerCase();
+    const bookmarked = opts?.bookmarkIds;
     return all.filter(
       (q) =>
-        (show === "all" || (show === "read") === !!marks[q.id]) &&
+        (show === "all" ||
+          (show === "bookmarked" ? bookmarked?.has(q.id) === true : (show === "read") === !!marks[q.id])) &&
         (!board || q.sourceBoard === board) &&
         (!year || String(q.sourceYear ?? "") === year) &&
         (!needle || haystack(q).toLowerCase().includes(needle)),
     );
-  }, [all, marks, show, search, board, year, haystack]);
+  }, [all, marks, show, search, board, year, haystack, opts?.bookmarkIds]);
 
   const read = all.filter((q) => marks[q.id]).length;
 
@@ -85,6 +93,7 @@ export function useReading<Q extends BaseQuestion>(all: Q[], haystack: (q: Q) =>
         <option value="all">All questions</option>
         <option value="unread">Not marked</option>
         <option value="read">Marked</option>
+        {opts?.bookmarkIds && <option value="bookmarked">Bookmarked</option>}
       </select>
       {boards.length > 0 && (
         <select
@@ -125,6 +134,7 @@ export function useReading<Q extends BaseQuestion>(all: Q[], haystack: (q: Q) =>
 
   return { shown, read, total: all.length, filtered, search, tools, num, overlays: toastNode };
 }
+
 
 /** Progress line shown under the paper heading. */
 export function Progress({ read, total }: { read: number; total: number }) {
@@ -171,12 +181,28 @@ export function FigureBlock({ q }: { q: BaseQuestion }) {
 }
 
 /** Worked explanation, shown together with the answer key. */
-export function Explanation({ q, show }: { q: BaseQuestion; show: boolean }) {
+export function Explanation({
+  q,
+  show,
+  annotations,
+  onAnnotationClick,
+}: {
+  q: BaseQuestion;
+  show: boolean;
+  annotations?: Annotation[];
+  onAnnotationClick?: (a: Annotation, el: HTMLElement) => void;
+}) {
   if (!show || !q.explanation) return null;
   return (
     <div className="explain">
       <span className="explain-tag">ব্যাখ্যা</span>
-      <MathText text={q.explanation} />
+      <AnnotatedText
+        text={q.explanation}
+        qid={q.id}
+        field="explanation"
+        annotations={annotations ?? []}
+        onAnnotationClick={onAnnotationClick}
+      />
     </div>
   );
 }

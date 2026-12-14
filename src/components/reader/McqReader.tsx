@@ -1,9 +1,14 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import type { Annotation } from "@/db/schema";
 import { Icon } from "../icons";
 import { Modal } from "../Modal";
+import { AnnotatedText } from "./AnnotatedText";
+import { AnnotationUI } from "./AnnotationUI";
+import { BookmarkButton } from "./BookmarkButton";
 import { ReaderShell, type ReaderPage } from "./ReaderShell";
+import { useAnnotations } from "./useAnnotations";
 import {
   EmptyState,
   Explanation,
@@ -18,7 +23,6 @@ import {
   type ReadingInfo,
 } from "./shared";
 import { colWidth, contentWidth, usePageFormat, usePaginate } from "./usePaginate";
-import { MathText } from "./MathText";
 
 export type McqView = BaseQuestion & { options: string[]; answer: number | null };
 
@@ -32,6 +36,11 @@ function McqItem({
   onSelect,
   reveal,
   checked,
+  ann,
+  onAnnotationClick,
+  bookmarked,
+  onBookmark,
+  signedIn,
 }: {
   q: McqView;
   num: ReactNode;
@@ -40,6 +49,11 @@ function McqItem({
   onSelect?: (j: number) => void;
   reveal: boolean;
   checked: boolean;
+  ann: Annotation[];
+  onAnnotationClick: (a: Annotation, el: HTMLElement) => void;
+  bookmarked: boolean;
+  onBookmark: () => void;
+  signedIn: boolean;
 }) {
   const labels = isBangla(q.stem + q.options.join("")) ? LABELS_BN : LABELS_EN;
   const single = q.options.length !== 4 || q.options.some((o) => o.length > 22);
@@ -51,10 +65,11 @@ function McqItem({
       {checked && known && selected !== undefined && (
         <span className={`mark ${selected === q.answer ? "ok" : "no"}`}>{selected === q.answer ? "✓" : "✗"}</span>
       )}
+      <BookmarkButton on={bookmarked} signedIn={signedIn} onToggle={onBookmark} />
       <div className="q">
         {num}
         <span className="pre">
-          <MathText text={q.stem} />
+          <AnnotatedText text={q.stem} qid={q.id} field="stem" annotations={ann} onAnnotationClick={onAnnotationClick} />
         </span>
       </div>
       <FigureBlock q={q} />
@@ -72,20 +87,39 @@ function McqItem({
             <span key={j} className={cls} onClick={() => !checked && onSelect?.(j)}>
               <i className="omr" />
               <span>
-                ({labels[j] ?? j + 1}) <MathText text={o} />
+                ({labels[j] ?? j + 1}){" "}
+                <AnnotatedText
+                  text={o}
+                  qid={q.id}
+                  field="option"
+                  index={j}
+                  annotations={ann}
+                  onAnnotationClick={onAnnotationClick}
+                />
               </span>
             </span>
           );
         })}
       </div>
-      <Explanation q={q} show={reveal || checked} />
+      <Explanation q={q} show={reveal || checked} annotations={ann} onAnnotationClick={onAnnotationClick} />
       <SourceLine q={q} />
     </div>
   );
 }
 
-export function McqReader({ questions, info }: { questions: McqView[]; info: ReadingInfo }) {
-  const r = useReading(questions, haystack);
+export function McqReader({
+  questions,
+  info,
+  annotations = [],
+  signedIn = false,
+}: {
+  questions: McqView[];
+  info: ReadingInfo;
+  annotations?: Annotation[];
+  signedIn?: boolean;
+}) {
+  const anno = useAnnotations(annotations, signedIn);
+  const r = useReading(questions, haystack, { bookmarkIds: anno.bookmarks });
   const { shown } = r;
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [reveal, setReveal] = useState(false);
@@ -125,8 +159,8 @@ export function McqReader({ questions, info }: { questions: McqView[]; info: Rea
         <Progress read={r.read} total={r.total} />
       </div>
       <p className="note">
-        [Tap a circle to answer, then Check answers at the end. Swipe across a question number, or tap it, to mark it as
-        read.]
+        [Tap a circle to answer, then Check answers at the end. Swipe across a question number, or tap it, to mark it
+        as read. Select words to highlight or add a note.]
       </p>
     </>
   );
@@ -174,6 +208,11 @@ export function McqReader({ questions, info }: { questions: McqView[]; info: Rea
         onSelect={(j) => select(q.id, j)}
         reveal={reveal}
         checked={checked}
+        ann={anno.annotationsFor(q.id)}
+        onAnnotationClick={anno.onAnnotationClick}
+        bookmarked={anno.bookmarks.has(q.id)}
+        onBookmark={() => anno.toggleBookmark(q.id)}
+        signedIn={anno.signedIn}
       />
     );
   };
@@ -234,7 +273,18 @@ export function McqReader({ questions, info }: { questions: McqView[]; info: Rea
         <div style={{ width: colWidth(format, columns) }}>
           {shown.map((q, i) => (
             <div data-m="item" key={q.id} className="fr">
-              <McqItem q={q} num={<span className="qnum">{q.n}.</span>} head={head(i)} reveal={reveal} checked={checked} />
+              <McqItem
+                q={q}
+                num={<span className="qnum">{q.n}.</span>}
+                head={head(i)}
+                reveal={reveal}
+                checked={checked}
+                ann={anno.annotationsFor(q.id)}
+                onAnnotationClick={anno.onAnnotationClick}
+                bookmarked={anno.bookmarks.has(q.id)}
+                onBookmark={() => {}}
+                signedIn={anno.signedIn}
+              />
             </div>
           ))}
         </div>
@@ -280,6 +330,7 @@ export function McqReader({ questions, info }: { questions: McqView[]; info: Rea
           )}
         </Modal>
       )}
+      <AnnotationUI anno={anno} />
       {r.overlays}
     </>
   );

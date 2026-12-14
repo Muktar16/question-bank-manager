@@ -8,10 +8,11 @@ import { McqReader } from "@/components/reader/McqReader";
 import { ReaderLoading } from "@/components/reader/Loading";
 import type { ReadingInfo } from "@/components/reader/shared";
 import { isUuid, topicCrumbs, topicWithDescendants } from "@/lib/catalog";
+import { currentUser } from "@/lib/user-auth";
 
 export const metadata = { title: "Reader · Question Bank" };
 
-const { questions, questionFigures } = schema;
+const { questions, questionFigures, annotations } = schema;
 
 async function Reading({ params }: { params: Promise<{ topicId: string; type: string }> }) {
   const { topicId, type } = await params;
@@ -58,6 +59,16 @@ async function Reading({ params }: { params: Promise<{ topicId: string; type: st
     figuresOf.set(f.questionId, list);
   }
 
+  // The signed-in reader's annotations for these questions, in one query.
+  const user = await currentUser();
+  const anns =
+    user && rows.length
+      ? await db
+          .select()
+          .from(annotations)
+          .where(and(eq(annotations.userId, user.id), inArray(annotations.questionId, rows.map((r) => r.id))))
+      : [];
+
   const topic = crumbs.path.at(-1)!;
   const parents = crumbs.path.slice(0, -1).map((t) => t.name);
   const info: ReadingInfo = {
@@ -86,10 +97,19 @@ async function Reading({ params }: { params: Promise<{ topicId: string; type: st
       <McqReader
         info={info}
         questions={base.map(({ body, ...q }) => ({ ...q, ...(body as McqBody) }))}
+        annotations={anns}
+        signedIn={!!user}
       />
     );
   }
-  return <CqReader info={info} questions={base.map(({ body, ...q }) => ({ ...q, ...(body as CqBody) }))} />;
+  return (
+    <CqReader
+      info={info}
+      questions={base.map(({ body, ...q }) => ({ ...q, ...(body as CqBody) }))}
+      annotations={anns}
+      signedIn={!!user}
+    />
+  );
 }
 
 export default function ReadPage({ params }: PageProps<"/read/[topicId]/[type]">) {

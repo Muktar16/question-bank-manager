@@ -16,6 +16,7 @@ const paths = {
   back: "M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z",
   prev: "M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z",
   next: "M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z",
+  bookmark: "M6 2h12a1 1 0 0 1 1 1v19l-7-4.5L5 22V3a1 1 0 0 1 1-1z",
 } as const;
 
 export function Icon({ name }: { name: keyof typeof paths }) {

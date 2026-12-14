@@ -1,8 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { CqPart } from "@/db/schema";
+import type { Annotation, CqPart } from "@/db/schema";
+import { AnnotatedText } from "./AnnotatedText";
+import { AnnotationUI } from "./AnnotationUI";
+import { BookmarkButton } from "./BookmarkButton";
 import { ReaderShell, type ReaderPage } from "./ReaderShell";
+import { useAnnotations } from "./useAnnotations";
 import {
   EmptyState,
   FigureBlock,
@@ -13,20 +17,38 @@ import {
   type ReadingInfo,
 } from "./shared";
 import { contentWidth, usePageFormat, usePaginate } from "./usePaginate";
-import { MathText } from "./MathText";
 
 export type CqView = BaseQuestion & { parts: CqPart[] };
 
 const haystack = (q: CqView) => [q.stem, ...q.parts.map((p) => p.text), q.source ?? "", q.section ?? ""].join(" ");
 
-function CqItem({ q, num, head }: { q: CqView; num: ReactNode; head: boolean }) {
+function CqItem({
+  q,
+  num,
+  head,
+  ann,
+  onAnnotationClick,
+  bookmarked,
+  onBookmark,
+  signedIn,
+}: {
+  q: CqView;
+  num: ReactNode;
+  head: boolean;
+  ann: Annotation[];
+  onAnnotationClick: (a: Annotation, el: HTMLElement) => void;
+  bookmarked: boolean;
+  onBookmark: () => void;
+  signedIn: boolean;
+}) {
   return (
     <div className="cq-item">
       {head && <h4 className="section-head">{q.section}</h4>}
+      <BookmarkButton on={bookmarked} signedIn={signedIn} onToggle={onBookmark} />
       <div className="stem">
         {num}
         <span className="pre">
-          <MathText text={q.stem} />
+          <AnnotatedText text={q.stem} qid={q.id} field="stem" annotations={ann} onAnnotationClick={onAnnotationClick} />
         </span>
       </div>
       <FigureBlock q={q} />
@@ -36,7 +58,14 @@ function CqItem({ q, num, head }: { q: CqView; num: ReactNode; head: boolean }) 
             <span className="t">
               ({p.label}){" "}
               <span className="pre">
-                <MathText text={p.text} />
+                <AnnotatedText
+                  text={p.text}
+                  qid={q.id}
+                  field="part"
+                  index={j}
+                  annotations={ann}
+                  onAnnotationClick={onAnnotationClick}
+                />
               </span>
             </span>
             <span className="m">{p.marks ?? ""}</span>
@@ -50,8 +79,19 @@ function CqItem({ q, num, head }: { q: CqView; num: ReactNode; head: boolean }) 
   );
 }
 
-export function CqReader({ questions, info }: { questions: CqView[]; info: ReadingInfo }) {
-  const r = useReading(questions, haystack);
+export function CqReader({
+  questions,
+  info,
+  annotations = [],
+  signedIn = false,
+}: {
+  questions: CqView[];
+  info: ReadingInfo;
+  annotations?: Annotation[];
+  signedIn?: boolean;
+}) {
+  const anno = useAnnotations(annotations, signedIn);
+  const r = useReading(questions, haystack, { bookmarkIds: anno.bookmarks });
   const { shown } = r;
   const format = usePageFormat();
   const { measureRef, layout } = usePaginate(1, shown.map((q) => q.id).join(","), format);
@@ -69,7 +109,8 @@ export function CqReader({ questions, info }: { questions: CqView[]; info: Readi
         <Progress read={r.read} total={r.total} />
       </div>
       <p className="note">
-        [N.B. — Figures in the right margin are full marks. Swipe across a question number, or tap it, to mark it as read.]
+        [N.B. — Figures in the right margin are full marks. Swipe across a question number, or tap it, to mark it as
+        read. Select words to highlight or add a note.]
       </p>
     </>
   );
@@ -82,6 +123,23 @@ export function CqReader({ questions, info }: { questions: CqView[]; info: Readi
     <EmptyState filtered={r.filtered} kind="CQ" backHref={info.backHref} />
   );
 
+  const item = (i: number) => {
+    const q = shown[i];
+    return (
+      <CqItem
+        key={q.id}
+        q={q}
+        num={r.num(q)}
+        head={head(i)}
+        ann={anno.annotationsFor(q.id)}
+        onAnnotationClick={anno.onAnnotationClick}
+        bookmarked={anno.bookmarks.has(q.id)}
+        onBookmark={() => anno.toggleBookmark(q.id)}
+        signedIn={anno.signedIn}
+      />
+    );
+  };
+
   const pages: ReaderPage[] = (layout ?? [{ cols: [[]], overflow: false, hasEnd: false }]).map((pg, pi) => ({
     overflow: pg.overflow,
     content: (
@@ -93,9 +151,7 @@ export function CqReader({ questions, info }: { questions: CqView[]; info: Readi
         {pi === 0 && <div className="fr">{header}</div>}
         <div className="cols">
           <div className="col">
-            {pg.cols[0].map((i) => (
-              <CqItem key={shown[i].id} q={shown[i]} num={r.num(shown[i])} head={head(i)} />
-            ))}
+            {pg.cols[0].map((i) => item(i))}
           </div>
         </div>
         {pg.hasEnd && <div className="fr">{end}</div>}
@@ -119,7 +175,16 @@ export function CqReader({ questions, info }: { questions: CqView[]; info: Readi
         <div style={{ width: W }}>
           {shown.map((q, i) => (
             <div data-m="item" key={q.id} className="fr">
-              <CqItem q={q} num={<span className="qnum">{q.n}.</span>} head={head(i)} />
+              <CqItem
+                q={q}
+                num={<span className="qnum">{q.n}.</span>}
+                head={head(i)}
+                ann={anno.annotationsFor(q.id)}
+                onAnnotationClick={anno.onAnnotationClick}
+                bookmarked={anno.bookmarks.has(q.id)}
+                onBookmark={() => {}}
+                signedIn={anno.signedIn}
+              />
             </div>
           ))}
         </div>
@@ -127,6 +192,7 @@ export function CqReader({ questions, info }: { questions: CqView[]; info: Readi
           {end}
         </div>
       </div>
+      <AnnotationUI anno={anno} />
       {r.overlays}
     </>
   );
