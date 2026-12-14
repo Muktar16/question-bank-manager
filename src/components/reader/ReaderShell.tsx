@@ -11,25 +11,36 @@ const MAX_LIVE_THUMBS = 60;
 
 export type ReaderPage = { content: ReactNode; overflow?: boolean };
 
-/** Remembered positions, per reading: { "mcq:<topicId>": pageIndex }. */
+/** Remembered positions, per reading: { "mcq:<topicId>": { i, at } }.
+ * Legacy entries are plain numbers (device-local, `at` 0). */
 const POS_KEY = "qbank.pos.v1";
 
-function readPositions(): Record<string, number> {
+type SavedPos = { i: number; at: number };
+
+function readPositions(): Record<string, SavedPos> {
   try {
-    return JSON.parse(localStorage.getItem(POS_KEY) ?? "{}") ?? {};
+    const raw = JSON.parse(localStorage.getItem(POS_KEY) ?? "{}") ?? {};
+    const out: Record<string, SavedPos> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (typeof v === "number") out[k] = { i: v, at: 0 };
+      else if (v && typeof v === "object" && typeof (v as SavedPos).i === "number") out[k] = v as SavedPos;
+    }
+    return out;
   } catch {
     return {};
   }
 }
 
 function savePosition(key: string, pageIndex: number) {
+  const pos = { i: pageIndex, at: Date.now() };
   try {
     const all = readPositions();
-    all[key] = pageIndex;
+    all[key] = pos;
     localStorage.setItem(POS_KEY, JSON.stringify(all));
   } catch {
     /* private mode: positions just don't persist */
   }
+  return pos;
 }
 
 /**
@@ -46,6 +57,7 @@ export function ReaderShell({
   format = A4,
   resumeKey,
   toc,
+  signedIn = false,
 }: {
   fileName: string;
   pages: ReaderPage[];
@@ -54,6 +66,7 @@ export function ReaderShell({
   format?: PageFormat;
   resumeKey?: string;
   toc?: { label: string; page: number }[];
+  signedIn?: boolean;
 }) {
   const viewerRef = useRef<HTMLElement>(null);
   const pageRefs = useRef<(HTMLElement | null)[]>([]);
@@ -114,24 +127,49 @@ export function ReaderShell({
     if (document.activeElement?.id !== "page-input") setPageText(String(idx + 1));
     if (resumeKey) {
       if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => savePosition(resumeKey, idx), 600);
+      saveTimer.current = setTimeout(() => {
+        const pos = savePosition(resumeKey, idx);
+        // Signed-in readers keep the account in step; last write wins by time.
+        if (signedIn) {
+          const [kind, topicId] = resumeKey.split(":");
+          fetch("/api/progress", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ topicId, kind, pageIndex: idx, at: pos.at }),
+          }).catch(() => {});
+        }
+      }, 600);
     }
-  }, [resumeKey]);
+  }, [resumeKey, signedIn]);
 
   // Resume once, after the pages first exist. A too-small page count means
   // the layout is still measuring — wait for it instead of giving up.
+  // Signed-in readers compare the account's page with this device's and take
+  // the newer of the two.
   useEffect(() => {
     if (!resumeKey || pages.length === 0 || resumed.current) return;
-    const at = readPositions()[resumeKey];
-    if (!at || at <= 0) {
-      resumed.current = true;
+    const local = readPositions()[resumeKey];
+    if (signedIn) {
+      const [kind, topicId] = resumeKey.split(":");
+      fetch(`/api/progress?topicId=${topicId}&kind=${kind}`, { credentials: "same-origin" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((server: { pageIndex: number; at: number } | null) => {
+          resumed.current = true;
+          const target =
+            server && server.at > (local?.at ?? 0) && server.pageIndex < pages.length
+              ? server.pageIndex
+              : local?.i;
+          if (target && target > 0 && target < pages.length) goTo(target);
+        })
+        .catch(() => {
+          resumed.current = true;
+          if (local && local.i > 0 && local.i < pages.length) goTo(local.i);
+        });
       return;
     }
-    if (at < pages.length) {
-      goTo(at);
-      resumed.current = true;
-    }
-  }, [pages.length, resumeKey, goTo]);
+    resumed.current = true;
+    if (local && local.i > 0 && local.i < pages.length) goTo(local.i);
+  }, [pages.length, resumeKey, goTo, signedIn]);
 
   const fitWidth = useCallback(() => {
     const v = viewerRef.current;

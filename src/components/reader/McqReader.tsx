@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Annotation } from "@/db/schema";
 import { Icon } from "../icons";
@@ -264,6 +265,15 @@ export function McqReader({
         tools={
           <>
             {r.tools}
+            {anno.signedIn && (
+              <Link
+                className="ibtn"
+                href={`/notes/${info.topicId}`}
+                title="My notes and highlights on this topic"
+              >
+                <Icon name="doc" />
+              </Link>
+            )}
             <button
               className={`ibtn${reveal ? " on" : ""}`}
               title={reveal ? "Hide answer key" : "Show answer key"}
@@ -273,6 +283,7 @@ export function McqReader({
             </button>
           </>
         }
+        signedIn={anno.signedIn}
       />
 
       {/* Off-screen copy used only to measure heights for pagination. */}

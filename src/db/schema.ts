@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   customType,
   type AnyPgColumn,
@@ -225,15 +226,37 @@ export const readMarks = pgTable(
       .notNull()
       .references(() => questions.id, { onDelete: "cascade" }),
     mark: jsonb("mark").$type<MarkData | null>(),
-    at: integer("at").notNull(),
+    /** epoch ms — bigint, because a 4-byte integer overflows Date.now() */
+    at: bigint("at", { mode: "number" }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("read_marks_user_question_key").on(t.userId, t.questionId)],
 );
 
+/** Where each reader stopped, per reading — so the book reopens in place on any device. */
+export const readingProgress = pgTable(
+  "reading_progress",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    topicId: uuid("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"mcq" | "cq">().notNull(),
+    pageIndex: integer("page_index").notNull(),
+    /** epoch ms, for last-write-wins across devices */
+    at: bigint("at", { mode: "number" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("reading_progress_user_topic_key").on(t.userId, t.topicId, t.kind)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type ReadMark = typeof readMarks.$inferSelect;
+export type ReadingProgress = typeof readingProgress.$inferSelect;
 
 /* ------------------------------------------------------------------ */
 /* Annotations: highlights, underlines, strikes, notes, bookmarks      */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import type { Annotation, CqPart } from "@/db/schema";
 import { Icon } from "../icons";
 import { AnnotatedText } from "./AnnotatedText";
@@ -199,6 +200,15 @@ export function CqReader({
         tools={
           <>
             {r.tools}
+            {anno.signedIn && (
+              <Link
+                className="ibtn"
+                href={`/notes/${info.topicId}`}
+                title="My notes and highlights on this topic"
+              >
+                <Icon name="doc" />
+              </Link>
+            )}
             {hasSolutions && (
               <button
                 className={`ibtn${revealSol ? " on" : ""}`}
@@ -210,6 +220,7 @@ export function CqReader({
             )}
           </>
         }
+        signedIn={anno.signedIn}
         backHref={info.backHref}
         format={format}
         resumeKey={`${info.kind}:${info.topicId}`}

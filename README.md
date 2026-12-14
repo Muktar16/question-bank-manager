@@ -49,8 +49,10 @@ Reader (reading is public; signing in is optional):
   - Filter by *All / Not marked / Marked / Bookmarked*, by board and by year, plus search and a progress bar.
   - MCQ: tap the answer circles, **Check answers** for a score, 👁 shows the answer key together with each question's explanation (ব্যাখ্যা).
   - CQ: the 👁 toggle shows worked solutions for the parts that have them (typed in the admin form or captured from the paper on import).
-  - The **Aa** menu switches paper (white / sepia / dark) and text size (S–XL); the reading reopens on the page you left; the sidebar's Contents tab lists each sub-topic with its page number. Print / save as PDF — always white paper.
+  - The **Aa** menu switches paper (white / sepia / dark) and text size (S–XL); signed-in readers get their last page back on **any device** — the reading reopens on the page you left; the sidebar's Contents tab lists each sub-topic with its page number. Print / save as PDF — always white paper.
+  - The **notes button** in the toolbar opens *My notes* for the topic: every highlight, underline, strike, note and bookmark gathered on one printable page, with a **Download as text** export.
 - `/signin`: email + password, one card for sign-in and account creation.
+- `/notes/[topicId]`: the per-topic notes overview (sign-in required).
 
 Admin (`/admin`) is a standard dashboard (sidebar, cards, tables), separate from the reader's paper look. Its styles are in `src/app/admin/admin.css`:
 
@@ -92,7 +94,10 @@ src/app/api/uploads/           POST upload, GET status, GET original file
 src/app/api/figures/[id]/file/ serves a question figure's bytes (immutable cache)
 src/app/api/me                 the signed-in reader, or null
 src/app/api/marks/             GET + batched last-write-wins POST of pen marks
+src/app/api/progress/          saved reading page per account (last write wins)
 src/app/api/annotations/       create, edit and delete highlights/notes/bookmarks
+src/app/api/export/[topicId]/  plain-text export of a topic's notes and highlights
+src/app/notes/[topicId]/       "My notes" overview page (printable)
 src/components/admin/          node controls, question form, topic picker
 src/components/reader/         ReaderShell (viewer chrome, Aa menu, resume, contents drawer),
                                usePaginate (A4 / pocket page packing), McqReader, CqReader,
@@ -125,7 +130,7 @@ Limits of the free plans:
 
 - `/admin` is protected by one shared password, `ADMIN_PASSWORD`. `src/proxy.ts` guards the pages and the import API, and every admin Server Action checks the session too. In production with no `ADMIN_PASSWORD`, admin is locked. In development with no `ADMIN_PASSWORD`, admin is open.
 - Reader accounts are separate from the admin password: `users` + `sessions` tables, scrypt hashes, 90-day cookies (`src/lib/user-auth.ts`).
-- Pen marks are local-first (`localStorage`), so they work offline and without an account; signed-in readers sync in the background (`/api/marks`, last-write-wins by timestamp). Annotations, in contrast, live on the server and need an account.
+- Pen marks are local-first (`localStorage`), so they work offline and without an account; signed-in readers sync in the background (`/api/marks`, last-write-wins by timestamp). Annotations, in contrast, live on the server and need an account. The saved reading page syncs the same way (`/api/progress`), so the book reopens where you left it on any device.
 - Annotation anchors are stored as character offsets over each field's *display projection* (math segments count as one character), plus the selected text as a quote. If a question is later edited so the quote no longer matches, the annotation hides instead of decorating the wrong words.
 - Background processing uses `after()`, which runs inside the web server process. That works for `next start` on your own server. On serverless hosting, move processing to a job queue.
 - Very long PDFs (hundreds of questions) can exceed what one Claude response can hold. Split them into smaller files.

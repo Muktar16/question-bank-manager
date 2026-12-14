@@ -250,6 +250,28 @@ mark.hl.k-note { text-decoration: underline dotted 1.5px #7a6cc9; text-underline
 }
 .note-text:focus { border-color: #2554d8; box-shadow: 0 0 0 3px rgba(37,84,216,.15); }
 
+/* ---------- notes overview page ---------- */
+.notes-list { margin-top: 14px; }
+.note-q { margin-bottom: 18px; break-inside: avoid; }
+.note-q h4 { margin: 0 0 4px; font-size: 15px; border-bottom: 1px solid var(--paper-line); padding-bottom: 2px; }
+.note-kind { font: 11px var(--ui-font); color: var(--paper-muted); letter-spacing: .5px; }
+.note-stem { font-size: 0.9em; color: var(--paper-soft); font-style: italic; margin-bottom: 6px; }
+.notes-list ul { margin: 0; padding: 0; list-style: none; }
+.note-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 3px 0; font-size: 0.867em; }
+.note-tag {
+  font: 600 11px var(--ui-font); text-transform: uppercase; letter-spacing: .4px;
+  color: var(--paper-muted); border: 1px solid var(--paper-line); border-radius: 3px; padding: 1px 5px;
+}
+.note-tag.sw-yellow { background: #fbec9c; color: #665c1e; border-color: transparent; }
+.note-tag.sw-green { background: #cfe8c5; color: #2f5d25; border-color: transparent; }
+.note-tag.sw-blue { background: #c9ddf3; color: #22528f; border-color: transparent; }
+.note-tag.sw-pink { background: #f6cdd8; color: #96314e; border-color: transparent; }
+.note-tag.sw-orange { background: #f9d9b0; color: #8a5416; border-color: transparent; }
+.note-quote { color: var(--paper-ink); font-style: italic; }
+.note-body { color: var(--paper-soft); }
+.crumbs-link { color: var(--pen); text-decoration: none; }
+.crumbs-link:hover { text-decoration: underline; }
+
 @media print {
   .q-bmark, .anno-ui, .note-mark { display: none !important; }
 }
