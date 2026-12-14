@@ -8,9 +8,10 @@ import type { CqPart, QuestionType } from "@/db/schema";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE, isValidSession } from "@/lib/auth";
 import { isUuid } from "@/lib/catalog";
+import { matchBoard, matchYear } from "@/lib/boards";
 import { cleanCq, cleanMcq, contentHash } from "@/lib/questions";
 
-const { levels, subjects, topics, questions } = schema;
+const { levels, subjects, topics, questions, questionFigures } = schema;
 
 // Server Actions are public POST endpoints, so each one checks the admin
 // session itself (the proxy only guards page requests).
@@ -166,10 +167,19 @@ export async function saveQuestion(_prev: QuestionFormState, fd: FormData): Prom
     return { error: "This exact question is already in the bank." };
   }
 
+  // Structured source: explicit fields win, otherwise guess from the free text.
+  const sourceText = str(fd, "source") || null;
+  const board = str(fd, "sourceBoard") || matchBoard(sourceText ?? "") || null;
+  const yearStr = str(fd, "sourceYear");
+  const year = yearStr ? Number(yearStr) : matchYear(sourceText ?? "");
+
   const values = {
     ...clean,
     topicId,
-    source: str(fd, "source") || null,
+    source: sourceText,
+    sourceBoard: board,
+    sourceYear: year && year >= 1990 && year <= 2035 ? year : null,
+    explanation: str(fd, "explanation") || null,
     hasFigure: !!str(fd, "figureNote"),
     figureNote: str(fd, "figureNote") || null,
     contentHash: hash,
@@ -178,6 +188,7 @@ export async function saveQuestion(_prev: QuestionFormState, fd: FormData): Prom
 
   if (questionId) {
     await db.update(questions).set(values).where(eq(questions.id, questionId));
+    await saveFigures(fd, questionId);
     redirect(str(fd, "back") || (topicId ? `/admin/topics/${topicId}` : "/admin/unsorted"));
   }
 
@@ -185,10 +196,56 @@ export async function saveQuestion(_prev: QuestionFormState, fd: FormData): Prom
     .select({ n: sql<number>`coalesce(max(${questions.position}), 0)::int` })
     .from(questions)
     .where(topicId ? eq(questions.topicId, topicId) : isNull(questions.topicId));
-  await db.insert(questions).values({ ...values, position: n + 1 });
+  const [row] = await db.insert(questions).values({ ...values, position: n + 1 }).returning({ id: questions.id });
+  await saveFigures(fd, row.id);
   refresh();
   // The client clears the form when `saved` changes, ready for the next question.
   return { saved: Date.now() };
+}
+
+/** Max new figures per save; files above this are ignored (4.5 MB request cap on Vercel). */
+const MAX_NEW_FIGURES = 4;
+
+/**
+ * Store newly uploaded figures (files named "figure") and refresh captions of
+ * existing ones (fields named `fig-<id>`).
+ */
+async function saveFigures(fd: FormData, questionId: string): Promise<void> {
+  const files = fd.getAll("figure").filter((f): f is File => f instanceof File && f.size > 0);
+  const caption = str(fd, "figureCaption") || null;
+  for (const [i, file] of files.entries()) {
+    if (i >= MAX_NEW_FIGURES) break;
+    if (!schema.FIGURE_TYPES.includes(file.type as (typeof schema.FIGURE_TYPES)[number])) continue;
+    const data = Buffer.from(await file.arrayBuffer());
+    const [{ n }] = await db
+      .select({ n: sql<number>`coalesce(max(${questionFigures.position}), -1)::int` })
+      .from(questionFigures)
+      .where(eq(questionFigures.questionId, questionId));
+    await db.insert(questionFigures).values({
+      questionId,
+      caption,
+      mimeType: file.type,
+      size: data.length,
+      data,
+      position: n + 1,
+    });
+  }
+  // Captions of figures already on the question.
+  for (const [key, value] of fd.entries()) {
+    const m = key.match(/^fig-([0-9a-f-]{36})$/);
+    if (!m || !isUuid(m[1])) continue;
+    await db
+      .update(questionFigures)
+      .set({ caption: String(value).trim() || null })
+      .where(and(eq(questionFigures.id, m[1]), eq(questionFigures.questionId, questionId)));
+  }
+}
+
+export async function deleteFigure(figureId: string): Promise<void> {
+  await requireAdmin();
+  if (!isUuid(figureId)) throw new Error("Invalid id");
+  await db.delete(questionFigures).where(eq(questionFigures.id, figureId));
+  refresh();
 }
 
 export async function deleteQuestion(questionId: string): Promise<void> {

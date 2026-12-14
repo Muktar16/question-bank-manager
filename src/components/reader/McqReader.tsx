@@ -6,7 +6,8 @@ import { Modal } from "../Modal";
 import { ReaderShell, type ReaderPage } from "./ReaderShell";
 import {
   EmptyState,
-  FigureNote,
+  Explanation,
+  FigureBlock,
   LABELS_BN,
   LABELS_EN,
   Progress,
@@ -17,6 +18,7 @@ import {
   type ReadingInfo,
 } from "./shared";
 import { colWidth, contentWidth, usePageFormat, usePaginate } from "./usePaginate";
+import { MathText } from "./MathText";
 
 export type McqView = BaseQuestion & { options: string[]; answer: number | null };
 
@@ -42,6 +44,7 @@ function McqItem({
   const labels = isBangla(q.stem + q.options.join("")) ? LABELS_BN : LABELS_EN;
   const single = q.options.length !== 4 || q.options.some((o) => o.length > 22);
   const known = q.answer !== null;
+  const keyed = (reveal || checked) && known;
   return (
     <div className="mcq-item">
       {head && <h4 className="section-head">{q.section}</h4>}
@@ -50,15 +53,17 @@ function McqItem({
       )}
       <div className="q">
         {num}
-        <span className="pre">{q.stem}</span>
+        <span className="pre">
+          <MathText text={q.stem} />
+        </span>
       </div>
-      <FigureNote q={q} />
+      <FigureBlock q={q} />
       <div className={`mcq-opts${single ? " single" : ""}`}>
         {q.options.map((o, j) => {
           const cls = [
             "opt",
             selected === j && "sel",
-            (reveal || checked) && known && j === q.answer && "correct",
+            keyed && j === q.answer && "correct",
             checked && known && selected === j && j !== q.answer && "wrong",
           ]
             .filter(Boolean)
@@ -67,12 +72,13 @@ function McqItem({
             <span key={j} className={cls} onClick={() => !checked && onSelect?.(j)}>
               <i className="omr" />
               <span>
-                ({labels[j] ?? j + 1}) {o}
+                ({labels[j] ?? j + 1}) <MathText text={o} />
               </span>
             </span>
           );
         })}
       </div>
+      <Explanation q={q} show={reveal || checked} />
       <SourceLine q={q} />
     </div>
   );
@@ -89,7 +95,9 @@ export function McqReader({ questions, info }: { questions: McqView[]; info: Rea
   // Two columns on A4; one on a phone-sized page.
   const format = usePageFormat();
   const columns = format.name === "pocket" ? 1 : 2;
-  const { measureRef, layout } = usePaginate(columns, shown.map((q) => q.id).join(","), format);
+  // Revealing the key adds explanations and ✓/✗ marks: re-measure for that state.
+  const keyState = reveal || checked ? "+key" : "";
+  const { measureRef, layout } = usePaginate(columns, shown.map((q) => q.id).join(",") + keyState, format);
   const W = contentWidth(format);
   const head = (i: number) => !!shown[i].section && shown[i].section !== shown[i - 1]?.section;
 
@@ -226,7 +234,7 @@ export function McqReader({ questions, info }: { questions: McqView[]; info: Rea
         <div style={{ width: colWidth(format, columns) }}>
           {shown.map((q, i) => (
             <div data-m="item" key={q.id} className="fr">
-              <McqItem q={q} num={<span className="qnum">{q.n}.</span>} head={head(i)} reveal={false} checked={false} />
+              <McqItem q={q} num={<span className="qnum">{q.n}.</span>} head={head(i)} reveal={reveal} checked={checked} />
             </div>
           ))}
         </div>

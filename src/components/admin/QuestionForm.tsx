@@ -1,8 +1,9 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { saveQuestion, type QuestionFormState } from "@/app/admin/actions";
+import { deleteFigure, saveQuestion, type QuestionFormState } from "@/app/admin/actions";
 import type { CqPart, QuestionType } from "@/db/schema";
+import { BOARDS } from "@/lib/boards";
 import { LABELS_BN, LABELS_EN, isBangla } from "../reader/labels";
 import { TopicSelect, type TopicOption } from "./TopicSelect";
 
@@ -15,7 +16,14 @@ export type QuestionDraft = {
   answer?: number | null;
   parts?: CqPart[];
   source: string | null;
+  sourceBoard?: string | null;
+  sourceYear?: number | null;
+  explanation?: string | null;
   figureNote: string | null;
+  /** pictures already on the question (edit mode) */
+  figures?: { id: string; caption: string | null }[];
+  /** where the edit form lives, so removing a figure can refresh the page */
+  back?: string;
 };
 
 const DEFAULT_PARTS: CqPart[] = [
@@ -90,6 +98,16 @@ function McqFields({ draft }: { draft: QuestionDraft }) {
           </button>
         )}
       </div>
+      <label className="label" htmlFor="explanation">
+        Explanation <span className="opt-tag">optional</span>
+      </label>
+      <textarea
+        id="explanation"
+        name="explanation"
+        className="textarea short"
+        defaultValue={draft.explanation ?? ""}
+        placeholder="Worked solution shown with the answer key · $x^2$ for maths"
+      />
     </>
   );
 }
@@ -190,25 +208,53 @@ export function QuestionForm({
 
       <div key={round}>{draft.type === "mcq" ? <McqFields draft={draft} /> : <CqFields draft={draft} />}</div>
 
-      <div className="grid2">
+      <div className="grid3">
+        <div>
+          <label className="label" htmlFor="sourceBoard">
+            Board <span className="opt-tag">optional</span>
+          </label>
+          <select id="sourceBoard" name="sourceBoard" className="input" defaultValue={draft.sourceBoard ?? ""}>
+            <option value="">—</option>
+            {BOARDS.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="sourceYear">
+            Year
+          </label>
+          <input
+            id="sourceYear"
+            name="sourceYear"
+            className="input"
+            type="number"
+            min={1990}
+            max={2035}
+            defaultValue={draft.sourceYear ?? ""}
+            placeholder="2023"
+          />
+        </div>
         <div>
           <label className="label" htmlFor="source">
-            Source <span className="opt-tag">optional</span>
+            Other source
           </label>
           <input
             id="source"
             name="source"
             className="input"
             defaultValue={draft.source ?? ""}
-            placeholder="e.g. Dhaka Board 2023"
+            placeholder="School, guide, test paper…"
           />
         </div>
-        <div>
-          <label className="label" htmlFor="topicId">
-            Topic
-          </label>
-          <TopicSelect id="topicId" name="topicId" options={topics} defaultValue={draft.topicId ?? ""} allowNone />
-        </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="topicId">
+          Topic
+        </label>
+        <TopicSelect id="topicId" name="topicId" options={topics} defaultValue={draft.topicId ?? ""} allowNone />
       </div>
       <div key={`f${round}`}>
         <label className="label" htmlFor="figureNote">
@@ -219,8 +265,38 @@ export function QuestionForm({
           name="figureNote"
           className="input"
           defaultValue={draft.figureNote ?? ""}
-          placeholder="If the question relies on a diagram, describe it here"
+          placeholder="If it has no image yet, describe the diagram here"
         />
+        <label className="label" htmlFor="figure">
+          Figure images <span className="opt-tag">optional</span>
+        </label>
+        <input
+          id="figure"
+          name="figure"
+          className="input"
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          multiple
+        />
+        <input name="figureCaption" className="input" placeholder="Caption for the new image(s)" />
+        {!!draft.figures?.length && (
+          <div className="fig-list">
+            {draft.figures.map((f) => (
+              <div className="fig-row" key={f.id}>
+                <img src={`/api/figures/${f.id}/file`} alt="" />
+                <input className="input grow" name={`fig-${f.id}`} defaultValue={f.caption ?? ""} placeholder="Caption" />
+                <button
+                  type="button"
+                  className="link-btn"
+                  title="Remove figure"
+                  onClick={() => startTransition(() => deleteFigure(f.id))}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {state.error ? (

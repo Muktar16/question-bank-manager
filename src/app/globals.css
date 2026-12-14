@@ -126,6 +126,14 @@ button { font-family: inherit; }
   margin: 4px 0; padding: 4px 8px; border: 1px dashed #999; font-size: 13px; font-style: italic; color: #333;
   font-family: var(--paper-font);
 }
+.fig { margin: 6px 0 2px; text-align: center; }
+.fig img { max-width: 78%; max-height: 300px; border: 1px solid #d8d4c8; background: #fff; }
+.fig figcaption { font-size: 12.5px; font-style: italic; color: var(--muted); margin-top: 2px; }
+.explain {
+  margin: 4px 0 2px 20px; padding: 5px 8px; background: #f7f6f0; border-left: 2px solid #b8b39f;
+  font-size: 13px; line-height: 1.45; color: #333;
+}
+.explain-tag { font-weight: bold; color: #6b6752; margin-right: 5px; }
 
 /* column layout used by both formats */
 .fr { display: flow-root; }

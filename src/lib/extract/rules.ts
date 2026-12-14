@@ -90,6 +90,8 @@ function parseBlock(block: string): ExtractedQuestion | null {
     subject: null,
     topic: null,
     source: null,
+    board: null,
+    year: null,
     hasFigure: /\b(fig(ure)?|চিত্র|diagram)\b/i.test(stem),
     figureDescription: null,
   };

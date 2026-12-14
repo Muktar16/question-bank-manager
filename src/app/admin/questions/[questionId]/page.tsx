@@ -12,7 +12,15 @@ async function Edit({ params }: { params: Promise<{ questionId: string }> }) {
   if (!isUuid(questionId)) notFound();
   const q = await db.query.questions.findFirst({ where: (x, { eq }) => eq(x.id, questionId) });
   if (!q) notFound();
-  const [crumbs, options] = await Promise.all([q.topicId ? topicCrumbs(q.topicId) : null, allTopicOptions()]);
+  const [crumbs, options, figures] = await Promise.all([
+    q.topicId ? topicCrumbs(q.topicId) : null,
+    allTopicOptions(),
+    db.query.questionFigures.findMany({
+      where: (f, { eq }) => eq(f.questionId, questionId),
+      columns: { id: true, caption: true },
+      orderBy: (f, { asc }) => [asc(f.position), asc(f.createdAt)],
+    }),
+  ]);
   const back = q.topicId ? `/admin/topics/${q.topicId}?type=${q.type}` : "/admin/unsorted";
 
   return (
@@ -43,7 +51,11 @@ async function Edit({ params }: { params: Promise<{ questionId: string }> }) {
             answer: "options" in q.body ? q.body.answer : undefined,
             parts: "parts" in q.body ? q.body.parts : undefined,
             source: q.source,
+            sourceBoard: q.sourceBoard,
+            sourceYear: q.sourceYear,
+            explanation: q.explanation,
             figureNote: q.figureNote,
+            figures: figures.map((f) => ({ id: f.id, caption: f.caption })),
           }}
         />
       </Card>

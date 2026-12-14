@@ -82,6 +82,9 @@ export type McqBody = { options: string[]; /** index into options, null if unkno
 export type CqBody = { parts: CqPart[] };
 export type QuestionBody = McqBody | CqBody;
 
+/** Image mime types accepted for question figures. */
+export const FIGURE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
+
 export type UploadKind = "image" | "pdf" | "text";
 export type UploadStatus = "processing" | "done" | "failed";
 
@@ -120,9 +123,15 @@ export const questions = pgTable(
     /** MCQ question line, or the CQ stimulus (উদ্দীপক) */
     stem: text("stem").notNull(),
     body: jsonb("body").$type<QuestionBody>().notNull(),
-    /** e.g. "Dhaka Board 2023" */
+    /** e.g. "Dhaka Board 2023" — free text, may hold school or guide names too */
     source: text("source"),
+    /** structured source, for board/year filtering later */
+    sourceBoard: text("source_board"),
+    sourceYear: integer("source_year"),
+    /** worked explanation shown with the answer key (MCQ) */
+    explanation: text("explanation"),
     hasFigure: boolean("has_figure").notNull().default(false),
+    /** fallback when no image has been uploaded yet; set from Claude's import note */
     figureNote: text("figure_note"),
     position: integer("position").notNull().default(0),
     /** normalised text hash, so the same question isn't stored twice */
@@ -134,8 +143,32 @@ export const questions = pgTable(
   (t) => [index("questions_topic_type_idx").on(t.topicId, t.type)],
 );
 
+/**
+ * A picture that belongs to a question (a circuit, a graph, a table shot).
+ * Stored as bytes in the database like uploads, so it needs no extra service;
+ * `/api/figures/[id]/file` serves it. If storage outgrows the database,
+ * this table is the single place to swap for blob URLs.
+ */
+export const questionFigures = pgTable(
+  "question_figures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    caption: text("caption"),
+    mimeType: text("mime_type").notNull(),
+    size: integer("size").notNull().default(0),
+    data: bytea("data").notNull(),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("figures_question_idx").on(t.questionId)],
+);
+
 export type Level = typeof levels.$inferSelect;
 export type Subject = typeof subjects.$inferSelect;
 export type Topic = typeof topics.$inferSelect;
 export type Question = typeof questions.$inferSelect;
+export type QuestionFigure = typeof questionFigures.$inferSelect;
 export type Upload = typeof uploads.$inferSelect;

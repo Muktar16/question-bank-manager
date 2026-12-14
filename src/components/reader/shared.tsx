@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useToast } from "../Modal";
+import { MathText } from "./MathText";
 import { MarkNum } from "./MarkNum";
 import { setMark, useMarks, type Mark } from "./marks";
 
@@ -14,8 +15,13 @@ export type BaseQuestion = {
   n: number;
   stem: string;
   source: string | null;
+  sourceBoard: string | null;
+  sourceYear: number | null;
+  explanation: string | null;
   hasFigure: boolean;
   figureNote: string | null;
+  /** uploaded pictures for this question, served by /api/figures/[id]/file */
+  figures: { id: string; caption: string | null }[];
   /** sub-topic heading to print above this question, when it starts a new part */
   section: string | null;
 };
@@ -93,12 +99,43 @@ export function Progress({ read, total }: { read: number; total: number }) {
 }
 
 export function SourceLine({ q }: { q: BaseQuestion }) {
-  return q.source ? <div className="src">[{q.source}]</div> : null;
+  // Guidebook style: "[Dhaka Board 2023]", plus any extra source text.
+  const head = [q.sourceBoard, q.sourceYear?.toString()].filter(Boolean).join(" ");
+  const rest = head && q.source ? ` · ${q.source}` : q.source;
+  const line = [head && `[${head}]`, rest].filter(Boolean).join("");
+  return line ? <div className="src">{line}</div> : null;
 }
 
-export function FigureNote({ q }: { q: BaseQuestion }) {
+/**
+ * A question's picture: uploaded figures when there are any, otherwise the
+ * note that came from import ("describe the figure") as a fallback.
+ */
+export function FigureBlock({ q }: { q: BaseQuestion }) {
+  if (q.figures.length) {
+    return (
+      <>
+        {q.figures.map((f) => (
+          <figure className="fig" key={f.id}>
+            <img src={`/api/figures/${f.id}/file`} alt={f.caption ?? "Question figure"} loading="lazy" />
+            {f.caption && <figcaption>{f.caption}</figcaption>}
+          </figure>
+        ))}
+      </>
+    );
+  }
   if (!q.hasFigure) return null;
   return <div className="fignote">[Figure] {q.figureNote ?? "This question refers to a figure."}</div>;
+}
+
+/** Worked explanation, shown together with the answer key. */
+export function Explanation({ q, show }: { q: BaseQuestion; show: boolean }) {
+  if (!show || !q.explanation) return null;
+  return (
+    <div className="explain">
+      <span className="explain-tag">ব্যাখ্যা</span>
+      <MathText text={q.explanation} />
+    </div>
+  );
 }
 
 export function EmptyState({ filtered, kind, backHref }: { filtered: boolean; kind: string; backHref: string }): ReactNode {

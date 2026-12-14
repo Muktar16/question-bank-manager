@@ -20,12 +20,12 @@ Classify every question you find as one of two types:
 
 How to fill each record:
 - Transcribe text exactly as printed, in its original language. Do not translate, correct, solve, or invent content.
-- Write maths and chemistry with Unicode (x², H₂O, √, π, ∫, ⇌, →, ≤, θ) and keep line breaks inside a stem where they matter (statements i/ii/iii, tables written as rows).
+- Write maths, chemistry notation and other formulae in LaTeX between dollar signs, e.g. $x^2 + 3x$, $\frac{a}{b}$, $H_2SO_4$, $\int_0^1 f(x)\,dx$. Keep short symbols that read fine as text (√, π, °, %, →, ≤) as plain text instead.
 - mcq: put only the choice text in "options", without the a)/ক) label. Fill "answerIndex" (0 for the first choice) only when the document itself marks or lists the correct answer; otherwise null. Leave "parts" empty.
 - cq: put the stimulus in "stem" and each sub-question in "parts" with its label as printed (a, b, c, d or ক, খ, গ, ঘ) and its marks if printed. Leave "options" empty and "answerIndex" null.
 - If a question depends on a figure, diagram or graph, set "hasFigure" to true and describe it in "figureDescription" in enough detail (labels, values, connections) that a student could follow the question without the picture.
 - "subject": the subject and paper if the document shows it or the content makes it unambiguous (e.g. "Physics 1st Paper", "ICT", "রসায়ন ২য় পত্র"); otherwise null. "topic": the chapter or topic if clear; otherwise null.
-- "source": the board, school, exam and year if printed (e.g. "Dhaka Board 2023"); otherwise null.
+- "source": the school, exam or guide name printed with the question, if any (e.g. "Notre Dame College", "HSC Test Paper 2024"); otherwise null. "board": the education board that set the question ("Dhaka", "Rajshahi", "Chattogram"…) in English; otherwise null. "year": the exam year as a number; otherwise null.
 - Skip instructions, page headers and footers, page numbers, answer sheets and anything that is not a question. A separate answer-key table should only be used to fill answerIndex.
 - If a question is cut off at the edge of the page, include what is visible.
 - If there are no questions, return an empty list.`;

@@ -11,7 +11,7 @@ import { isUuid, topicCrumbs, topicWithDescendants } from "@/lib/catalog";
 
 export const metadata = { title: "Reader · Question Bank" };
 
-const { questions } = schema;
+const { questions, questionFigures } = schema;
 
 async function Reading({ params }: { params: Promise<{ topicId: string; type: string }> }) {
   const { topicId, type } = await params;
@@ -27,6 +27,9 @@ async function Reading({ params }: { params: Promise<{ topicId: string; type: st
       stem: questions.stem,
       body: questions.body,
       source: questions.source,
+      sourceBoard: questions.sourceBoard,
+      sourceYear: questions.sourceYear,
+      explanation: questions.explanation,
       hasFigure: questions.hasFigure,
       figureNote: questions.figureNote,
       position: questions.position,
@@ -39,6 +42,21 @@ async function Reading({ params }: { params: Promise<{ topicId: string; type: st
   const order = new Map(tree.map((t, i) => [t.id, i]));
   rows.sort((a, b) => order.get(a.topicId!)! - order.get(b.topicId!)!);
   const nameOf = new Map(tree.map((t) => [t.id, t.name]));
+
+  // Figures for every question on screen, in one query.
+  const figs = rows.length
+    ? await db
+        .select({ id: questionFigures.id, questionId: questionFigures.questionId, caption: questionFigures.caption })
+        .from(questionFigures)
+        .where(inArray(questionFigures.questionId, rows.map((r) => r.id)))
+        .orderBy(asc(questionFigures.position), asc(questionFigures.createdAt))
+    : [];
+  const figuresOf = new Map<string, { id: string; caption: string | null }[]>();
+  for (const f of figs) {
+    const list = figuresOf.get(f.questionId) ?? [];
+    list.push({ id: f.id, caption: f.caption });
+    figuresOf.set(f.questionId, list);
+  }
 
   const topic = crumbs.path.at(-1)!;
   const parents = crumbs.path.slice(0, -1).map((t) => t.name);
@@ -53,8 +71,12 @@ async function Reading({ params }: { params: Promise<{ topicId: string; type: st
     n: i + 1,
     stem: q.stem,
     source: q.source,
+    sourceBoard: q.sourceBoard,
+    sourceYear: q.sourceYear,
+    explanation: q.explanation,
     hasFigure: q.hasFigure,
     figureNote: q.figureNote,
+    figures: figuresOf.get(q.id) ?? [],
     section: q.topicId === topicId ? null : (nameOf.get(q.topicId!) ?? null),
     body: q.body,
   }));

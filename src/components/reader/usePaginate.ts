@@ -93,9 +93,20 @@ export function usePaginate(columns: 1 | 2, key: string, format: PageFormat) {
   const fullKey = `${format.name}|${columns}|${key}`;
   const [measured, setMeasured] = useState<{ key: string; layout: PageLayout[] } | null>(null);
   const [fontsTick, setFontsTick] = useState(0);
+  // Figures load after mount; re-measure when they arrive so pages pack right.
+  const [mediaTick, setMediaTick] = useState(0);
 
   useEffect(() => {
     document.fonts?.ready.then(() => setFontsTick((t) => t + 1));
+  }, []);
+
+  useEffect(() => {
+    const root = measureRef.current;
+    if (!root) return;
+    // Capture phase: `load` doesn't bubble, but descendants' events pass through here.
+    const onMedia = () => setMediaTick((t) => t + 1);
+    root.addEventListener("load", onMedia, true);
+    return () => root.removeEventListener("load", onMedia, true);
   }, []);
 
   useLayoutEffect(() => {
@@ -107,7 +118,7 @@ export function usePaginate(columns: 1 | 2, key: string, format: PageFormat) {
       key: fullKey,
       layout: pack(items, h('[data-m="header"]'), h('[data-m="end"]'), columns, capOf(format)),
     });
-  }, [fullKey, columns, format, fontsTick]);
+  }, [fullKey, columns, format, fontsTick, mediaTick]);
 
   // Measuring happens in a layout effect, so the null frame is never painted.
   return { measureRef, layout: measured?.key === fullKey ? measured.layout : null };

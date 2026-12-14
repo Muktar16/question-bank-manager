@@ -5,7 +5,7 @@ import type { CqPart } from "@/db/schema";
 import { ReaderShell, type ReaderPage } from "./ReaderShell";
 import {
   EmptyState,
-  FigureNote,
+  FigureBlock,
   Progress,
   SourceLine,
   useReading,
@@ -13,6 +13,7 @@ import {
   type ReadingInfo,
 } from "./shared";
 import { contentWidth, usePageFormat, usePaginate } from "./usePaginate";
+import { MathText } from "./MathText";
 
 export type CqView = BaseQuestion & { parts: CqPart[] };
 
@@ -24,14 +25,19 @@ function CqItem({ q, num, head }: { q: CqView; num: ReactNode; head: boolean }) 
       {head && <h4 className="section-head">{q.section}</h4>}
       <div className="stem">
         {num}
-        <span className="pre">{q.stem}</span>
+        <span className="pre">
+          <MathText text={q.stem} />
+        </span>
       </div>
-      <FigureNote q={q} />
+      <FigureBlock q={q} />
       <ul className="parts">
         {q.parts.map((p, j) => (
           <li key={j}>
             <span className="t">
-              ({p.label}) <span className="pre">{p.text}</span>
+              ({p.label}){" "}
+              <span className="pre">
+                <MathText text={p.text} />
+              </span>
             </span>
             <span className="m">{p.marks ?? ""}</span>
           </li>

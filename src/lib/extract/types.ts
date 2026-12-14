@@ -9,6 +9,8 @@ export const ExtractedQuestionSchema = z.object({
   subject: z.string().nullable(),
   topic: z.string().nullable(),
   source: z.string().nullable(),
+  board: z.string().nullable(),
+  year: z.number().int().nullable(),
   stem: z.string(),
   options: z.array(z.string()),
   answerIndex: z.number().int().nullable(),

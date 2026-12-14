@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { extractText, getDocumentProxy } from "unpdf";
 import { db, schema } from "@/db";
 import type { Upload } from "@/db/schema";
+import { matchBoard, matchYear } from "@/lib/boards";
 import { cleanCq, cleanMcq, contentHash } from "@/lib/questions";
 import { aiAvailable, extractWithClaude } from "./claude";
 import { parseWithRules } from "./rules";
@@ -65,11 +66,16 @@ async function save(found: ExtractedQuestion[], u: Upload) {
     }
     // Without a target topic, keep what the document said so the admin can file it.
     const hint = u.topicId ? [] : [q.subject?.trim(), q.topic?.trim()];
-    const source = [...hint, q.source?.trim() || u.defaultSource].filter(Boolean).join(" · ") || null;
+    const rawSource = [q.source?.trim() || u.defaultSource].filter(Boolean).join(" · ") || null;
+    const source = [...hint, rawSource].filter(Boolean).join(" · ") || null;
+    // Structured source: what Claude parsed, else what hides in the free text.
+    const sourceText = q.source?.trim() || u.defaultSource || "";
     rows.push({
       ...clean,
       topicId: u.topicId,
       source,
+      sourceBoard: matchBoard(q.board ?? "") ?? matchBoard(sourceText) ?? null,
+      sourceYear: q.year ?? matchYear(sourceText),
       hasFigure: q.hasFigure,
       figureNote: q.figureDescription?.trim() || null,
       position: ++pos,
