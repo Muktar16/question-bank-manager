@@ -58,6 +58,9 @@ async function Topic({
       subtitle={`${crumbs.subject.name} · ${crumbs.level.name}`}
       actions={
         <>
+          <Link className="btn btn-primary" href={`/admin/topics/${topic.id}/ai-import`}>
+            Upload Question Text For AI
+          </Link>
           <Link className="btn" href={`/read/${topic.id}/${type}`} target="_blank">
             Preview as student
           </Link>

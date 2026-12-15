@@ -62,6 +62,7 @@ Admin (`/admin`) is a standard dashboard (sidebar, cards, tables), separate from
   - Each question takes a board (Dhaka, Rajshahi, …), a year, a free-text source, an MCQ explanation, a figure note and figure images (shown in the reader; the note is the fallback until an image is uploaded).
 - `/admin/unsorted`: questions without a topic: bulk imports with no topic chosen, and questions whose topic was deleted. Tick them and file them under a topic.
 - `/admin/upload`: bulk import from images / PDF / text into a chosen topic. Uses Claude when a key is set (see below).
+- `/admin/topics/[id]/ai-import` (*Upload Question Text For AI* on a topic): import without an API key. Paste rough question text, copy the generated prompt into any chat AI (ChatGPT, Claude, Gemini…), paste its JSON reply back, review the preview and import. Long text is split into several prompts; replies with code fences, chatter or unescaped LaTeX are repaired. The prompt and reader live in `src/lib/extract/paste.ts`; imports are saved through the same pipeline as uploads and show in the upload history.
 
 Deleting a class, subject or topic deletes everything below it in the catalogue. Its questions are **not** deleted: they move to Unsorted.
 

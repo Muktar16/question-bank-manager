@@ -10,8 +10,10 @@ import { ADMIN_COOKIE, isValidSession } from "@/lib/auth";
 import { isUuid } from "@/lib/catalog";
 import { matchBoard, matchYear } from "@/lib/boards";
 import { cleanCq, cleanMcq, contentHash } from "@/lib/questions";
+import { parseAiResponse } from "@/lib/extract/paste";
+import { saveQuestions } from "@/lib/extract/process";
 
-const { levels, subjects, topics, questions, questionFigures } = schema;
+const { levels, subjects, topics, questions, questionFigures, uploads } = schema;
 
 // Server Actions are public POST endpoints, so each one checks the admin
 // session itself (the proxy only guards page requests).
@@ -308,4 +310,70 @@ export async function nodeImpact(kind: NodeKind, nodeId: string): Promise<{ topi
     from topics t left join questions q on q.topic_id = t.id
     where ${topicScope}`);
   return res.rows[0] ?? { topics: 0, questions: 0 };
+}
+
+/* --------------------------- pasted AI import --------------------------- */
+
+export type PasteImportResult =
+  | { ok: true; mcqAdded: number; cqAdded: number; duplicates: number; invalid: number }
+  | { ok: false; error: string };
+
+/**
+ * Imports questions from a chat AI's JSON reply. The reply is parsed again
+ * here, with the same reader the preview used, so the browser never decides
+ * what gets saved; `pick` holds the indexes the admin left ticked.
+ */
+export async function importPastedQuestions(input: {
+  topicId: string;
+  sourceText: string;
+  reply: string;
+  defaultSource: string;
+  pick: number[];
+}): Promise<PasteImportResult> {
+  await requireAdmin();
+  if (!isUuid(input.topicId)) return { ok: false, error: "Invalid topic" };
+  const topic = await db.query.topics.findFirst({ where: (t, { eq }) => eq(t.id, input.topicId) });
+  if (!topic) return { ok: false, error: "This topic no longer exists." };
+
+  const { questions: parsed } = parseAiResponse(input.reply);
+  const pick = new Set(input.pick);
+  const chosen = parsed.filter((q, i) => pick.has(i) && !q.problem);
+  if (!chosen.length) return { ok: false, error: "No importable questions are selected." };
+
+  const defaultSource = input.defaultSource.trim() || null;
+  const [u] = await db
+    .insert(uploads)
+    .values({
+      fileName: `Pasted text · ${new Date().toISOString().slice(0, 16).replace("T", " ")}`,
+      mimeType: "text/plain",
+      kind: "text",
+      size: Buffer.byteLength(input.sourceText, "utf8"),
+      textContent: input.sourceText,
+      status: "processing",
+      method: "manual",
+      topicId: topic.id,
+      defaultSource,
+    })
+    .returning({ id: uploads.id });
+
+  try {
+    const r = await saveQuestions(chosen, { id: u.id, topicId: topic.id, defaultSource });
+    await db
+      .update(uploads)
+      .set({
+        status: "done",
+        mcqAdded: r.mcqAdded,
+        cqAdded: r.cqAdded,
+        duplicates: r.duplicates,
+        skipped: r.invalid,
+        finishedAt: new Date(),
+      })
+      .where(eq(uploads.id, u.id));
+    refresh();
+    return { ok: true, ...r };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    await db.update(uploads).set({ status: "failed", error, finishedAt: new Date() }).where(eq(uploads.id, u.id));
+    return { ok: false, error };
+  }
 }

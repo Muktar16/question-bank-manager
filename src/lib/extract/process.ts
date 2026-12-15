@@ -55,7 +55,10 @@ async function extract(u: Upload): Promise<{ questions: ExtractedQuestion[]; ski
   return { ...parseWithRules(text), method: "rules" };
 }
 
-async function save(found: ExtractedQuestion[], u: Upload) {
+export type SaveTarget = { id: string; topicId: string | null; defaultSource: string | null };
+
+/** Cleans, de-duplicates and files extracted questions; shared by uploads and pasted AI replies. */
+export async function saveQuestions(found: (ExtractedQuestion & { explanation?: string | null })[], u: SaveTarget) {
   const rows: (typeof questions.$inferInsert)[] = [];
   let invalid = 0;
 
@@ -89,6 +92,7 @@ async function save(found: ExtractedQuestion[], u: Upload) {
       source,
       sourceBoard: matchBoard(q.board ?? "") ?? matchBoard(sourceText) ?? null,
       sourceYear: q.year ?? matchYear(sourceText),
+      explanation: q.explanation?.trim() || null,
       hasFigure: q.hasFigure,
       figureNote: q.figureDescription?.trim() || null,
       position: ++pos,
@@ -114,7 +118,7 @@ export async function processUpload(id: string): Promise<void> {
   if (!u) return;
   try {
     const { questions, skipped, method } = await extract(u);
-    const r = await save(questions, u);
+    const r = await saveQuestions(questions, u);
     await db
       .update(uploads)
       .set({
